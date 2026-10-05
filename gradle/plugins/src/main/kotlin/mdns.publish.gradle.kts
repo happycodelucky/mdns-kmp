@@ -94,7 +94,7 @@ mavenPublishing {
 // Generated from this module's Dokka Markdown on every build that PUBLISHES —
 // publishToMavenCentral in release.yml, publish:maven, publish:local — so the
 // files always describe the exact version they ship in. Only then: the build
-// hands these jars to its own consumers too (:mdns-testing, the jvm-cli sample),
+// hands these jars to its own consumers too (:mdns-browser-testing, the jvm-cli sample),
 // and packing llms files into them would make every check/test run Dokka.
 //
 // Namespaced by coordinates, like Maven's own META-INF/maven/<g>/<a>/: a bare

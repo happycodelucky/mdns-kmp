@@ -6,7 +6,7 @@
  * behavior that virtual-time unit tests can't cover (real I/O, real timing).
  *
  * Not a published artifact — excluded from the library lint/check gate. Depends
- * on :mdns via the JVM slice.
+ * on :mdns-browser via the JVM slice.
  */
 plugins {
     // Version omitted: the Kotlin plugin is already on the build classpath from
@@ -17,7 +17,7 @@ plugins {
 }
 
 dependencies {
-    implementation(project(":mdns"))
+    implementation(project(":mdns-browser"))
     implementation(libs.kotlinx.coroutines.core)
 }
 

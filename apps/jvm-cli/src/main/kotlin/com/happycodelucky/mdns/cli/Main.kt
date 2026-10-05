@@ -11,7 +11,7 @@
 package com.happycodelucky.mdns.cli
 
 import com.happycodelucky.mdns.DiscoveredService
-import com.happycodelucky.mdns.MdnsClient
+import com.happycodelucky.mdns.browser.MdnsBrowser
 import com.happycodelucky.mdns.ServiceChange
 import com.happycodelucky.mdns.ServiceType
 import kotlinx.coroutines.awaitCancellation
@@ -48,9 +48,9 @@ fun main(args: Array<String>) {
         }
 
     val started = TimeSource.Monotonic.markNow()
-    MdnsClient(bindInterface).use { client ->
+    MdnsBrowser(bindInterface).use { browser ->
         runBlocking {
-            client.changes
+            browser.changes
                     .onEach { change ->
                         val at = "%6.2fs".format(started.elapsedNow().inWholeMilliseconds / 1000.0)
                         when (change) {
@@ -59,11 +59,11 @@ fun main(args: Array<String>) {
                             is ServiceChange.Removed -> println("$at  -  ${change.service.name} (${change.reason})")
                         }
                     }.launchIn(this)
-            client.errors.onEach { System.err.println("error: ${it.message}") }.launchIn(this)
-            client.browse(types.toSet())
+            browser.errors.onEach { System.err.println("error: ${it.message}") }.launchIn(this)
+            browser.browse(types.toSet())
             System.err.println("Browsing ${types.joinToString()}…")
             withTimeoutOrNull(if (timeoutSeconds > 0) timeoutSeconds.seconds else Duration.INFINITE) { awaitCancellation() }
-            System.err.println("${client.services.value.size} service(s) resolved.")
+            System.err.println("${browser.services.value.size} service(s) resolved.")
             coroutineContext.cancelChildren()
         }
     }

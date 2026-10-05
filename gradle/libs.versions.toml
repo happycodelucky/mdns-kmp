@@ -110,7 +110,7 @@ kermit = "2.2.0"
 
 # --- Android startup --------------------------------------------------------
 # androidx.startup — hosts MdnsInitializer, which captures the application
-# Context before Application.onCreate so `MdnsClient()` needs no Context.
+# Context before Application.onCreate so `MdnsBrowser()` needs no Context.
 androidx-startup = "1.2.0"
 
 # --- Sample-app deps (apps/android only — iOS/macOS consume via SPM) ---------
@@ -181,7 +181,7 @@ kotest-property = { module = "io.kotest:kotest-property", version.ref = "kotest"
 kotlin-multiplatform = { id = "org.jetbrains.kotlin.multiplatform", version.ref = "kotlin" }
 android-kotlin-multiplatform-library = { id = "com.android.kotlin.multiplatform.library", version.ref = "agp" }
 # Standard AGP application plugin for the Android sample app (separate from the
-# multiplatform-library variant used by :mdns).
+# multiplatform-library variant used by :mdns-browser).
 android-application = { id = "com.android.application", version.ref = "agp" }
 # Compose Compiler plugin shipped by Kotlin since 2.0; pin matches `kotlin`.
 # Applied in the Android sample. AGP 9.0+ ships Kotlin support built in, so no
@@ -191,7 +191,7 @@ skie = { id = "co.touchlab.skie", version.ref = "skie" }
 dokka = { id = "org.jetbrains.dokka", version.ref = "dokka" }
 ktlint = { id = "org.jlleitschuh.gradle.ktlint", version.ref = "ktlint-gradle" }
 detekt = { id = "io.gitlab.arturbosch.detekt", version.ref = "detekt" }
-# kmmbridge-github — applied in mdns/build.gradle.kts. Publishes the
+# kmmbridge-github — applied in mdns-browser/build.gradle.kts. Publishes the
 # SKIE-enhanced XCFramework zip as a GitHub *Release* asset (public,
 # unauthenticated download) and regenerates the root Package.swift to reference
 # it by URL + checksum. The .github variant is a superset of the core plugin in

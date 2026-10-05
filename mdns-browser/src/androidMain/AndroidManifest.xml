@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  mdns — Android library manifest.
+
+  1. Permissions. NsdManager needs only INTERNET (normal-protection, no runtime
+     grant). No multicast lock or CHANGE_WIFI_MULTICAST_STATE: the system NSD
+     service owns the mDNS socket, not this process. The Manifest Merger pulls
+     the permission into consuming apps.
+
+  2. MdnsInitializer registered with androidx.startup's InitializationProvider,
+     so the Context-free `MdnsBrowser()` factory can reach NsdManager.
+     `tools:node="merge"` lets other libraries (reachable, ssdp-kmp) and the app
+     share the one provider authority instead of colliding.
+-->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
+
+    <uses-permission android:name="android.permission.INTERNET" />
+
+    <application>
+        <provider
+            android:name="androidx.startup.InitializationProvider"
+            android:authorities="${applicationId}.androidx-startup"
+            android:exported="false"
+            tools:node="merge">
+            <meta-data
+                android:name="com.happycodelucky.mdns.MdnsInitializer"
+                android:value="androidx.startup" />
+        </provider>
+    </application>
+
+</manifest>

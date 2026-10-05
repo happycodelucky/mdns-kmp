@@ -7,8 +7,8 @@ title: Android
 The Android backend is `NsdManager`, the platform mDNS service. The library
 manifest contributes the only permission it needs (`INTERNET`, normal
 protection — no runtime prompt) and registers `MdnsInitializer` with
-androidx.startup so `MdnsClient()` works without a Context. If your app
-disables `InitializationProvider`, use `MdnsClient(context)`.
+androidx.startup so `MdnsBrowser()` works without a Context. If your app
+disables `InitializationProvider`, use `MdnsBrowser(context)`.
 
 No `WifiManager.MulticastLock` is needed: the system service owns the socket.
 Because of that, discovery also works on the emulator.

@@ -7,7 +7,7 @@ mDNS ships via two independent channels from `.github/workflows/release.yml`:
 
 ## Maven Central
 
-**Coordinates:** `com.happycodelucky.mdns:mdns`
+**Coordinates:** `com.happycodelucky.mdns:mdns-browser`
 
 One Gradle invocation publishes:
 
@@ -16,7 +16,7 @@ One Gradle invocation publishes:
 - Per-target klibs: `mdns-iosarm64`, `mdns-iossimulatorarm64`, `mdns-macosarm64`, `mdns-android`.
 - Sources / javadoc jars next to each, with detached GPG signatures.
 
-The test-fakes module publishes alongside it under `com.happycodelucky.mdns:mdns-testing`.
+The test-fakes module publishes alongside it under `com.happycodelucky.mdns:mdns-browser-testing`.
 
 ## Release pipeline
 
@@ -182,7 +182,7 @@ push is rejected) and doesn't need it: `main` keeps the local-dev
 
 ### Rules
 
-- KMMBridge config lives in the `kmmbridge { }` block in `mdns/build.gradle.kts`; the version pin lives in `gradle/libs.versions.toml`. Only `:mdns` gets KMMBridge — `:mdns-testing` ships klibs via Maven Central only.
+- KMMBridge config lives in the `kmmbridge { }` block in `mdns-browser/build.gradle.kts`; the version pin lives in `gradle/libs.versions.toml`. Only `:mdns-browser` gets KMMBridge — `:mdns-browser-testing` ships klibs via Maven Central only.
 - Do **not** redeclare `XCFramework("MdnsKit")` in the `kotlin { }` block: KMMBridge auto-creates the aggregator tasks (`assembleMdnsKit{Debug,Release}XCFramework`) at config time; a second declaration collides.
 - Versioning: the release workflow passes `-Pversion=X.Y.Z` — `gradle.properties`' version, or a pre-release's — and KMMBridge tags `v${version}`. KMMBridge's own timestamp versioning is not used.
 - Publishing is CI-only: the `kmmBridgePublish` task only exists when `-PENABLE_PUBLISHING=true` is passed (the release workflow does this).

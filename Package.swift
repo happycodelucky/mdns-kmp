@@ -27,7 +27,7 @@ let package = Package(
     targets: [
         .binaryTarget(
             name: packageName,
-            path: "./mdns/build/XCFrameworks/debug/MdnsKit.xcframework"
+            path: "./mdns-browser/build/XCFrameworks/debug/MdnsKit.xcframework"
         ),
     ]
 )

@@ -19,7 +19,7 @@ It only browses; it never advertises services.
 
 ```kotlin
 dependencies {
-    implementation("com.happycodelucky.mdns:mdns:{{ version }}")
+    implementation("com.happycodelucky.mdns:mdns-browser:{{ version }}")
 }
 ```
 

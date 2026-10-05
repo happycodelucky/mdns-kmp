@@ -2,7 +2,7 @@
 <!--
   mdns — apps/android sample manifest.
 
-  Permissions the :mdns library declares merge in from its manifest automatically.
+  Permissions the :mdns-browser library declares merge in from its manifest automatically.
   Add app-only permissions here. The minimal sample needs none.
 -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">

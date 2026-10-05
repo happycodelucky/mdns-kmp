@@ -1,6 +1,6 @@
 /*
  * Convention plugin: the shared module shape for this library's published KMP
- * modules (`:mdns`, `:mdns-testing`).
+ * modules (`:mdns-browser`, `:mdns-browser-testing`).
  *
  * Owns everything the modules would otherwise duplicate (CLAUDE.md §4, §5): the
  * target matrix, the apple intermediate source set, the Android library block,
@@ -11,7 +11,7 @@
  * else:
  *
  *   src          → framework "SrcKit",        namespace com.happycodelucky.mdns
- *   src-testing  → framework "SrcTestingKit", namespace com.happycodelucky.mdns.testing
+ *   src-testing  → framework "SrcTestingKit", namespace com.happycodelucky.mdns.browser.testing
  *
  * `mise run init <name>` renames the module directories (src → <name>,
  * src-testing → <name>-testing); the derivations below then produce the right
@@ -20,7 +20,7 @@
  * `--group` differs.
  *
  * Module build scripts keep only what genuinely differs: dependencies, the
- * KMMBridge SPM distribution config (`:mdns` only), and POM name/description.
+ * KMMBridge SPM distribution config (`:mdns-browser` only), and POM name/description.
  */
 
 import org.gradle.api.artifacts.VersionCatalogsExtension
@@ -43,7 +43,13 @@ val libs = the<VersionCatalogsExtension>().named("libs")
 // module name distinct from the library's public types: a module and a type with
 // the same name make SKIE rename the type in Swift (`MyApp` → `MyApp_`) and let the
 // bare type shadow the module qualifier in SKIE's generated code (LESSONS D-002).
-val frameworkBaseName = name.split("-").joinToString("") { part -> part.replaceFirstChar(Char::uppercase) } + "Kit"
+//
+// A module can pin the name with `mdns.frameworkName` in its own gradle.properties.
+// `:mdns-browser` does, so Swift consumers import one `MdnsKit` whichever mdns
+// modules it exports (LESSONS D-009) — the module split stays a Gradle detail.
+val frameworkBaseName =
+    (findProperty("mdns.frameworkName") as String?)
+        ?: (name.split("-").joinToString("") { part -> part.replaceFirstChar(Char::uppercase) } + "Kit")
 
 // src → com.happycodelucky.mdns; src-testing → ….src.testing.
 // Doubles as the framework bundle id, pinned so SKIE doesn't fall back to the
@@ -70,9 +76,9 @@ kotlin {
     // (e.g. UIKit). Declaring any manual dependsOn() edge disables the template.
 
     // --- Apple targets (CLAUDE.md §4) ---------------------------------------
-    // Static framework binaries with a stable bundle id. In `:mdns`, KMMBridge
+    // Static framework binaries with a stable bundle id. In `:mdns-browser`, KMMBridge
     // aggregates these into `SrcKit.xcframework` at config time (no explicit
-    // XCFramework declaration — see mdns/build.gradle.kts).
+    // XCFramework declaration — see mdns-browser/build.gradle.kts).
     listOf(iosArm64(), iosSimulatorArm64(), macosArm64()).forEach { target ->
         target.binaries.framework {
             baseName = frameworkBaseName

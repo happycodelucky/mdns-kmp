@@ -152,8 +152,8 @@ fi
 
 # 1. Build the release XCFramework + zip it (the SPM asset).
 echo "==> Building release XCFramework"
-./gradlew ":mdns:assemble${FRAMEWORK}XCFramework" -Pversion="$VERSION"
-XCF_DIR="mdns/build/XCFrameworks/release"
+./gradlew ":mdns-browser:assemble${FRAMEWORK}XCFramework" -Pversion="$VERSION"
+XCF_DIR="mdns-browser/build/XCFrameworks/release"
 ZIP="$XCF_DIR/$FRAMEWORK.xcframework.zip"
 ( cd "$XCF_DIR" && rm -f "$FRAMEWORK.xcframework.zip" && zip -qry "$FRAMEWORK.xcframework.zip" "$FRAMEWORK.xcframework" )
 

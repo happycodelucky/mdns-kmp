@@ -19,12 +19,18 @@ Backends (LESSONS D-006/D-007): Apple → `dns_sd` (mDNSResponder, one
 built-in RFC 6762 querier in `commonMain` (`internal/querier/`) over a
 `java.net` socket. All three feed `internal/ServiceRegistry` (D-008).
 
-- **Shared (in `:mdns`):** the library's business logic. Headless — no UI
-  dependencies. Each platform app consumes the library's `StateFlow`/`SharedFlow`
-  or suspend API.
+- **Modules are split by use intent** (LESSONS D-009): `:mdns-browser` (the
+  browser, `MdnsBrowser`) and `:mdns-browser-testing` (`FakeMdnsBrowser`). A
+  future responder gets its own `:mdns-responder`; when it arrives, the shared
+  wire codec and types move to an `:mdns-core` both depend on (`api`).
+- **Packages anticipate that split:** shared types (`ServiceType`,
+  `DiscoveredService`, `ServiceChange`, `MdnsError`) and future-core internals
+  (`internal/dns`, `internal/Txt.kt`) live in `com.happycodelucky.mdns`;
+  browser API and internals in `com.happycodelucky.mdns.browser`. Shared code
+  must never reference the browser (not even a KDoc link).
+- **Swift sees one framework:** `MdnsKit`, pinned by `mdns.frameworkName` in the
+  module's gradle.properties, not derived from the module name.
 - **Not shared:** UI. Platform apps under `apps/` have their own native UI.
-- **Modules:** `:mdns` (the library) and `:mdns-testing` (public test fakes +
-  helpers for consumers, e.g. a `FakeX` and a `withX { … }` helper).
 
 ## 2. Decisions (load-bearing)
 
@@ -68,7 +74,7 @@ three must agree on the Kotlin/AGP/JDK/Gradle story.
 ## 5. Libraries — Kotlin-first
 
 kotlinx.* family (coroutines, atomicfu, io), **Kermit for logging** (an
-`implementation` dependency of each module that logs — `:mdns` by default — never
+`implementation` dependency of each module that logs — `:mdns-browser` by default — never
 `api` and never injected by the convention plugin: a library mustn't force a
 logger onto its consumers' classpath),
 `kotlin.time` for `Duration`/`Instant`/`Clock` (NOT `java.time` in common —
@@ -76,7 +82,7 @@ logger onto its consumers' classpath),
 UUIDs (stable since 2.4.0 — no platform UUID types in common). For HTTP, prefer
 Ktor/Ktorfit. Testing: `kotlin.test` + Turbine + `kotlinx-coroutines-test` +
 Kotest (property tests). Library code uses **constructor injection only** — no
-Koin/service locator inside `:mdns`.
+Koin/service locator inside `:mdns-browser`.
 
 **Finding a library.** Before writing platform glue or pulling a JVM-only / `expect`-`actual`-heavy
 dependency, look for an existing multiplatform one — in this order:
@@ -120,7 +126,7 @@ first. When nothing suitable exists, keep the `expect`/`actual` seam tiny (§4).
 ## 7. Swift interop
 
 SKIE mandatory (convention plugin configures it; `produceDistributableFramework()`
-in `:mdns`). `Flow`/`StateFlow` → `AsyncSequence`. Sealed types → exhaustive Swift
+in `:mdns-browser`). `Flow`/`StateFlow` → `AsyncSequence`. Sealed types → exhaustive Swift
 enums. **`@Throws` on an `expect` must be replicated verbatim on every `actual`**,
 and a `@Throws` on a `suspend fun` must list `CancellationException`. Never
 `kotlin.Result<T>` at the boundary. Apple casing everywhere in prose, file names,
@@ -146,7 +152,7 @@ Two channels, non-overlapping:
   `META-INF/<groupId>/<artifactId>/`, generated from Dokka by any publishing
   build (LESSONS D-005). `mise run llms:generate` previews them; `mise run
   llms:check` verifies a local publish. The docs site serves its own pair.
-- **GitHub Releases** (KMMBridge in `mdns/build.gradle.kts`): the SKIE-enhanced
+- **GitHub Releases** (KMMBridge in `mdns-browser/build.gradle.kts`): the SKIE-enhanced
   `MdnsKit.xcframework` for SPM consumers. Don't redeclare `XCFramework("MdnsKit")` —
   KMMBridge auto-creates it. The released `Package.swift` lives only on each
   `vX.Y.Z` tag; `main` keeps the local-dev form.
@@ -184,7 +190,7 @@ it's what stops an accidental rename or removed function from breaking consumers
 - **Android:** `NsdManager` only — no MulticastLock. API 34+ subscribes for live
   updates; API 30–33 resolves once, serially. `hostname` is always null.
 - **JVM:** binds 5353 shared with the OS responder; QM questions only (N-012).
-- **Live checks:** `MDNS_LIVE_TESTS=true ./gradlew :mdns:macosArm64Test` browses
+- **Live checks:** `MDNS_LIVE_TESTS=true ./gradlew :mdns-browser:macosArm64Test` browses
   the real LAN through dns_sd; `./gradlew :jvm-cli:run --args="_airplay._tcp"`
   does the same through the JVM querier.
 
@@ -205,7 +211,7 @@ All shared logic gets `commonTest` coverage with `runTest` virtual time (never
 multiplatform arbs only — `Arb.stringPattern` is JVM-only and breaks the native
 test compile). Inject a test `Clock`/`TimeSource` reading the test scheduler so
 `now` and `delay` stay in lockstep. The done gate is the full
-`:mdns:check :mdns-testing:check` (`mise run check`) — which compiles *test*
+`:mdns-browser:check :mdns-browser-testing:check` (`mise run check`) — which compiles *test*
 sources for every target and runs detekt. A JVM-only run hides native-test-compile
 and detekt failures.
 
@@ -233,7 +239,7 @@ and detekt failures.
    different level is the author's call (say why in the body). Docs/CI/test-only
    PRs are out of release scope and need none (`mise run changeset:scope`);
    label an in-scope PR that still reaches no consumer `no-changeset`.
-8. Done when `mise run check` passes AND `:mdns:compileKotlinMacosArm64` /
+8. Done when `mise run check` passes AND `:mdns-browser:compileKotlinMacosArm64` /
    `compileKotlinIosSimulatorArm64` / `compileAndroidMain` build clean (common-code
    bugs often only surface on Native — the JVM compile is not a sufficient gate).
    `check` never builds the sample apps — `mise run build:samples` does (CI's

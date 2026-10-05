@@ -42,35 +42,35 @@ gh       = "latest"       # release.yml uses gh.
 # symbols. The Apple-casing rule (CLAUDE.md §7) still applies to file names,
 # types, and comments.
 #
-# Both published modules (:mdns and :mdns-testing) are scoped explicitly where it
-# matters — Gradle's `check` is per-project, so `:mdns:check` alone never runs
-# `:mdns-testing`'s suite.
+# Both published modules (:mdns-browser and :mdns-browser-testing) are scoped explicitly where it
+# matters — Gradle's `check` is per-project, so `:mdns-browser:check` alone never runs
+# `:mdns-browser-testing`'s suite.
 # ---------------------------------------------------------------------------
 
 # --- build -----------------------------------------------------------------
 
 [tasks."build:src"]
-description = "Assemble the :mdns library (all production targets)."
-run = "./gradlew :mdns:assemble"
+description = "Assemble the :mdns-browser library (all production targets)."
+run = "./gradlew :mdns-browser:assemble"
 
 [tasks."build:ios"]
 description = "Link debug iOS framework slices (device + Apple Silicon simulator)."
 run = """
-./gradlew :mdns:linkDebugFrameworkIosArm64 \
-          :mdns:linkDebugFrameworkIosSimulatorArm64
+./gradlew :mdns-browser:linkDebugFrameworkIosArm64 \
+          :mdns-browser:linkDebugFrameworkIosSimulatorArm64
 """
 
 [tasks."build:macos"]
 description = "Link the debug macOS framework slice (Apple Silicon)."
-run = "./gradlew :mdns:linkDebugFrameworkMacosArm64"
+run = "./gradlew :mdns-browser:linkDebugFrameworkMacosArm64"
 
 [tasks."build:android"]
 description = "Assemble the Android AAR."
-run = "./gradlew :mdns:assembleAndroidMain"
+run = "./gradlew :mdns-browser:assembleAndroidMain"
 
 [tasks."build:jvm"]
 description = "Compile + jar the JVM desktop/server target."
-run = "./gradlew :mdns:jvmJar"
+run = "./gradlew :mdns-browser:jvmJar"
 
 [tasks."build:samples"]
 description = "Build the Gradle sample apps (Android debug APK + JVM CLI) — `check` never builds them."
@@ -82,25 +82,25 @@ run = "./gradlew :androidApp:assembleDebug :jvm-cli:build"
 
 [tasks."build:xcframework"]
 description = "Build the release XCFramework (all slices — iosArm64, iosSimulatorArm64, macosArm64)."
-run = "./gradlew :mdns:assembleMdnsKitXCFramework"
+run = "./gradlew :mdns-browser:assembleMdnsKitXCFramework"
 
 # --- test ------------------------------------------------------------------
 
 [tasks.test]
 description = "Fast inner-loop tests — macOS arm64 only (covers commonTest), both modules."
-run = "./gradlew :mdns:macosArm64Test :mdns-testing:macosArm64Test"
+run = "./gradlew :mdns-browser:macosArm64Test :mdns-browser-testing:macosArm64Test"
 
 [tasks."test:jvm"]
 description = "JVM unit tests (fastest — no K/N compile), both modules."
-run = "./gradlew :mdns:jvmTest :mdns-testing:jvmTest"
+run = "./gradlew :mdns-browser:jvmTest :mdns-browser-testing:jvmTest"
 
 [tasks."test:ios"]
 description = "iOS simulator arm64 tests (slower — boots a simulator), both modules."
-run = "./gradlew :mdns:iosSimulatorArm64Test :mdns-testing:iosSimulatorArm64Test"
+run = "./gradlew :mdns-browser:iosSimulatorArm64Test :mdns-browser-testing:iosSimulatorArm64Test"
 
 [tasks."test:android"]
 description = "Android host unit tests, both modules."
-run = "./gradlew :mdns:testAndroidHostTest :mdns-testing:testAndroidHostTest"
+run = "./gradlew :mdns-browser:testAndroidHostTest :mdns-browser-testing:testAndroidHostTest"
 
 [tasks."test:apple"]
 description = "Both Apple test targets (macOS arm64 + iOS simulator arm64)."
@@ -114,15 +114,15 @@ depends = ["test", "test:ios", "test:android", "test:jvm"]
 
 [tasks.check]
 description = "Full local check — what CI runs: ktlint + detekt + every test target, both modules."
-run = "./gradlew :mdns:check :mdns-testing:check"
+run = "./gradlew :mdns-browser:check :mdns-browser-testing:check"
 
 [tasks.lint]
 description = "ktlint + detekt only (no tests), both modules."
-run = "./gradlew :mdns:ktlintCheck :mdns:detekt :mdns-testing:ktlintCheck :mdns-testing:detekt"
+run = "./gradlew :mdns-browser:ktlintCheck :mdns-browser:detekt :mdns-browser-testing:ktlintCheck :mdns-browser-testing:detekt"
 
 [tasks.format]
 description = "Auto-fix ktlint findings where possible, both modules."
-run = "./gradlew :mdns:ktlintFormat :mdns-testing:ktlintFormat"
+run = "./gradlew :mdns-browser:ktlintFormat :mdns-browser-testing:ktlintFormat"
 
 # --- public API / ABI ------------------------------------------------------
 # The committed dumps under <module>/api/ are the reference for the public
@@ -132,11 +132,11 @@ run = "./gradlew :mdns:ktlintFormat :mdns-testing:ktlintFormat"
 
 [tasks."api:check"]
 description = "Verify the public API/ABI matches the committed dump (also runs inside `check`)."
-run = "./gradlew :mdns:checkKotlinAbi :mdns-testing:checkKotlinAbi"
+run = "./gradlew :mdns-browser:checkKotlinAbi :mdns-browser-testing:checkKotlinAbi"
 
 [tasks."api:dump"]
 description = "Regenerate the committed public API/ABI dump after an INTENTIONAL public change. Review + commit the api/ diff."
-run = "./gradlew :mdns:updateKotlinAbi :mdns-testing:updateKotlinAbi"
+run = "./gradlew :mdns-browser:updateKotlinAbi :mdns-browser-testing:updateKotlinAbi"
 
 # --- build health ----------------------------------------------------------
 
@@ -167,7 +167,7 @@ description = "Rebuild the debug XCFramework and point /Package.swift at it (loc
 # remote `.binaryTarget(url:checksum:)` form exists only on each vX.Y.Z tag
 # (.github/PUBLISHING.md). KMMBridge's rewrite differs from the committed file:
 # don't commit it — `mise run spm:restore` restores it.
-run = "./gradlew :mdns:spmDevBuild"
+run = "./gradlew :mdns-browser:spmDevBuild"
 
 [tasks."spm:restore"]
 description = "Restore the committed /Package.swift after spm:dev rewrote it."
@@ -272,7 +272,7 @@ description = "Write each module's llms.txt + llms-full.txt (its public API, fro
 # Every published jar and AAR carries this pair under
 # META-INF/<groupId>/<artifactId>/ — packed only by builds that publish
 # (mdns.publish), so check/test runs never pay for Dokka.
-run = "./gradlew :mdns:generateLlmsTxt :mdns-testing:generateLlmsTxt"
+run = "./gradlew :mdns-browser:generateLlmsTxt :mdns-browser-testing:generateLlmsTxt"
 
 [tasks."llms:check"]
 description = "publish:local, then verify every published jar and AAR carries llms.txt + llms-full.txt (CI's Apple leg runs this)."
@@ -331,7 +331,7 @@ run = "./gradlew versionCatalogUpdate"
 
 [tasks.ci]
 description = "Run the exact CI sequence locally: check + release XCFramework."
-run = "./gradlew :mdns:check :mdns-testing:check :mdns:assembleMdnsKitXCFramework"
+run = "./gradlew :mdns-browser:check :mdns-browser-testing:check :mdns-browser:assembleMdnsKitXCFramework"
 
 [tasks.clean]
 description = "Gradle clean."

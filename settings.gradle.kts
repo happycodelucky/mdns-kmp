@@ -40,19 +40,19 @@ dependencyResolutionManagement {
 rootProject.name = "mdns"
 
 // --- Published library modules ------------------------------------------------
-include(":mdns")
+include(":mdns-browser")
 
-// :mdns-testing — public, scriptable test fakes + helpers for consumers of :mdns.
-// Headless KMP module; same targets as :mdns; published as a sibling Maven
+// :mdns-browser-testing — public, scriptable test fakes + helpers for consumers of :mdns-browser.
+// Headless KMP module; same targets as :mdns-browser; published as a sibling Maven
 // Central artifact. Consumers wire it on `testImplementation` (or KMP
 // `commonTest` deps).
-include(":mdns-testing")
+include(":mdns-browser-testing")
 
 // --- Sample apps (CLAUDE.md §9) -----------------------------------------------
 // The Android sample is a normal Gradle subproject because Compose + AGP play
 // best inside the same Gradle build that produces the AAR. The iOS and macOS
 // samples are standalone Xcode projects under /apps/ios and /apps/macos; they
-// consume the :mdns module via SPM, NOT Gradle, and so are deliberately not
+// consume the :mdns-browser module via SPM, NOT Gradle, and so are deliberately not
 // included here. A JVM CLI sample lives under /apps/jvm-cli.
 include(":androidApp")
 project(":androidApp").projectDir = file("apps/android")

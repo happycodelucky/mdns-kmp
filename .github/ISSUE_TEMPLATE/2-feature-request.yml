@@ -88,7 +88,7 @@ body:
         sets (`commonMain`, `appleMain`, …), existing types or files to extend,
         related issues or PRs, prior art in other libraries.
       placeholder: |
-        - Extends: `SomeClient` in `:mdns` commonMain
+        - Extends: `SomeClient` in `:mdns-browser` commonMain
         - Related: #12
     validations:
       required: false

@@ -14,7 +14,7 @@ Add the dependency directly:
 
 ```kotlin
 dependencies {
-    implementation("com.happycodelucky.mdns:mdns:{{ version }}")
+    implementation("com.happycodelucky.mdns:mdns-browser:{{ version }}")
 }
 ```
 
@@ -25,12 +25,12 @@ Or, with a version catalog (`gradle/libs.versions.toml`):
 mdns = "{{ version }}"
 
 [libraries]
-mdns = { module = "com.happycodelucky.mdns:mdns", version.ref = "mdns" }
+mdns-browser = { module = "com.happycodelucky.mdns:mdns-browser", version.ref = "mdns" }
 ```
 
 ```kotlin
 dependencies {
-    implementation(libs.mdns)
+    implementation(libs.mdns.browser)
 }
 ```
 

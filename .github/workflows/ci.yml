@@ -79,8 +79,8 @@ jobs:
         with:
           name: fast-reports
           path: |
-            mdns/build/reports/
-            mdns-testing/build/reports/
+            mdns-browser/build/reports/
+            mdns-browser-testing/build/reports/
             build/reports/dependency-analysis/
           if-no-files-found: ignore
 
@@ -141,7 +141,7 @@ jobs:
         uses: actions/upload-artifact@v7
         with:
           name: mDNS-${{ steps.version.outputs.VERSION }}.xcframework
-          path: mdns/build/XCFrameworks/release/MdnsKit.xcframework
+          path: mdns-browser/build/XCFrameworks/release/MdnsKit.xcframework
           # `warn` (not `error`) so the UN-RENDERED template repo's own CI stays
           # green: here MdnsKit is a literal token, so the path never
           # matches and the build produces SrcKit.xcframework instead. `mise run
@@ -155,6 +155,6 @@ jobs:
         with:
           name: test-reports-${{ steps.version.outputs.VERSION }}
           path: |
-            mdns/build/reports/tests/
-            mdns/build/reports/ktlint/
+            mdns-browser/build/reports/tests/
+            mdns-browser/build/reports/ktlint/
           if-no-files-found: ignore

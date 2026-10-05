@@ -214,7 +214,7 @@ jobs:
       #   on neither                → publish.
       #
       # Checks every module that ships under com.happycodelucky.mdns
-      # (the library plus the `mdns-testing` fakes — they version and
+      # (the library plus the `mdns-browser-testing` fakes — they version and
       # ship together). Append artifact ids when new publishable modules land.
       # The grep is exact-match on `<version>X.Y.Z</version>` so 0.3.1 never
       # matches 0.3.10. Maven metadata can lag a release by ~30 min, so a
@@ -231,7 +231,7 @@ jobs:
           fi
 
           ESCAPED="${RELEASE_VERSION//./\\.}"
-          ARTIFACTS=(mdns mdns-testing)
+          ARTIFACTS=(mdns-browser mdns-browser-testing)
           FOUND=0
           for ARTIFACT in "${ARTIFACTS[@]}"; do
             METADATA_URL="https://repo1.maven.org/maven2/com/happycodelucky/mdns/${ARTIFACT}/maven-metadata.xml"
@@ -286,9 +286,9 @@ jobs:
       #     closes the deployment, and releases it to public Maven Central.
       #     Cannot be undone.
       #
-      # The Gradle invocation is *not* scoped to a module (no `:mdns:` prefix),
+      # The Gradle invocation is *not* scoped to a module (no `:mdns-browser:` prefix),
       # so it runs across every module that applies the publish convention
-      # plugin — currently `:mdns` and `:mdns-testing`. Each publishes every
+      # plugin — currently `:mdns-browser` and `:mdns-browser-testing`. Each publishes every
       # publication the KMP plugin registered (Android AAR, jvm jar,
       # kotlinMultiplatform metadata, per-target klibs) plus sources / javadoc
       # jars and detached GPG signatures.
@@ -353,7 +353,7 @@ jobs:
           ORG_GRADLE_PROJECT_GITHUB_REPO: ${{ github.repository }}
           ORG_GRADLE_PROJECT_GITHUB_PUBLISH_TOKEN: ${{ github.token }}
         run: |
-          ./gradlew :mdns:kmmBridgePublish \
+          ./gradlew :mdns-browser:kmmBridgePublish \
             -Pversion="$RELEASE_VERSION" \
             -PENABLE_PUBLISHING=true \
             --no-daemon
@@ -432,7 +432,7 @@ jobs:
               echo "https://central.sonatype.com/publishing/deployments —"
               echo "Publish to release $RELEASE_VERSION, or Drop to discard."
             else
-              echo "Released com.happycodelucky.mdns:mdns:$RELEASE_VERSION"
+              echo "Released com.happycodelucky.mdns:mdns-browser:$RELEASE_VERSION"
               echo ""
               echo "- Maven Central: https://central.sonatype.com/artifact/com.happycodelucky.mdns/mdns/$RELEASE_VERSION"
               echo "- GitHub Release: https://github.com/${GITHUB_REPOSITORY}/releases/tag/$RELEASE_TAG"

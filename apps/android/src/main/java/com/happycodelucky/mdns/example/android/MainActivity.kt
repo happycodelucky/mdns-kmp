@@ -28,7 +28,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.happycodelucky.mdns.MdnsClient
+import com.happycodelucky.mdns.browser.MdnsBrowser
 import com.happycodelucky.mdns.ServiceType
 
 private val BROWSED_TYPES =
@@ -50,10 +50,10 @@ class MainActivity : ComponentActivity() {
 @Composable
 private fun BrowserScreen() {
     val context = LocalContext.current.applicationContext
-    val client = remember { MdnsClient(context) }
-    DisposableEffect(client) { onDispose { client.close() } }
-    LaunchedEffect(client) { client.browse(BROWSED_TYPES) }
-    val services by client.services.collectAsStateWithLifecycle()
+    val browser = remember { MdnsBrowser(context) }
+    DisposableEffect(browser) { onDispose { browser.close() } }
+    LaunchedEffect(browser) { browser.browse(BROWSED_TYPES) }
+    val services by browser.services.collectAsStateWithLifecycle()
 
     LazyColumn(modifier = Modifier.fillMaxSize().padding(16.dp)) {
         item { Text("${services.size} services", style = MaterialTheme.typography.titleLarge) }

@@ -8,7 +8,7 @@ The JVM has no mDNS daemon API, so mDNS runs its own RFC 6762 querier on a
 `java.net.MulticastSocket`. The socket binds UDP 5353 *shared* with any OS
 responder (mDNSResponder on macOS, avahi on Linux) and joins `224.0.0.251` on
 every up, multicast-capable, non-loopback IPv4 interface; pass
-`MdnsClient(bindInterface = "en0")` to use just one.
+`MdnsBrowser(bindInterface = "en0")` to use just one.
 
 The socket opens on the first `browse` and listens until `close()`, so the
 registry also picks up unsolicited announcements and goodbyes. IPv6 multicast

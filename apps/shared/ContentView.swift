@@ -42,11 +42,11 @@ struct ContentView: View {
 
     private func browse() async {
         do {
-            let client = try Mdns.shared.createClient(bindInterface: nil)
-            defer { client.close() }
+            let browser = try Mdns.shared.createBrowser(bindInterface: nil)
+            defer { browser.close() }
             let types = Set(Self.types.map { ServiceType.companion.parse(value: $0) })
-            try await client.browse(types: types, timeout: nil)
-            for await snapshot in client.services {
+            try await browser.browse(types: types, timeout: nil)
+            for await snapshot in browser.services {
                 services = snapshot.values.sorted { $0.name < $1.name }
             }
         } catch {

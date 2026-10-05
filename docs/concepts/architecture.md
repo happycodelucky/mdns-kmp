@@ -6,7 +6,7 @@ title: Architecture
 
 ## One API, three backends
 
-`MdnsClient` is the whole public surface. Behind it, each platform uses the
+`MdnsBrowser` is the whole public surface. Behind it, each platform uses the
 most reliable mDNS stack it has, and all three feed one shared registry, so the
 `services` / `changes` semantics are identical everywhere:
 

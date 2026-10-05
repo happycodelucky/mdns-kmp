@@ -21,7 +21,7 @@ Browse only: mDNS never advertises services.
 | Android | **`NsdManager`** (the platform mDNS service) | No multicast lock; works on the emulator. Live updates on Android 14+. |
 | JVM | Built-in **RFC 6762 querier** | Keeps querying with backoff for as long as the browse runs, so a device that slept through the first queries is still found — unlike jmDNS's single burst. |
 
-UI is out of scope — mDNS is the headless `:mdns` KMP module
+UI is out of scope — mDNS is the headless `:mdns-browser` KMP module
 (see [`CLAUDE.md`](CLAUDE.md) §1). See [`apps/`](apps/) for samples on every
 platform.
 
@@ -29,15 +29,19 @@ platform.
 
 | Module | Coordinate | What it is |
 |--------|-----------|-----------|
-| `:mdns` | `com.happycodelucky.mdns:mdns` | The library. |
-| `:mdns-testing` | `com.happycodelucky.mdns:mdns-testing` | Public test fakes + helpers for consumers. |
+| `:mdns-browser` | `com.happycodelucky.mdns:mdns-browser` | The service browser (`MdnsBrowser`). |
+| `:mdns-browser-testing` | `com.happycodelucky.mdns:mdns-browser-testing` | `FakeMdnsBrowser` for consumer tests. |
+
+Modules are split by use, so an app depends only on what it does: a responder
+(advertising) module may follow. Swift consumers always import one `MdnsKit`
+framework, whichever modules it carries.
 
 ## Quick example
 
 ```kotlin
-val client = MdnsClient()   // Android: MdnsClient(context), or rely on MdnsInitializer
-client.browse(setOf(ServiceType.parse("_airplay._tcp")), timeout = 10.seconds)
-client.changes.collect { change ->
+val browser = MdnsBrowser()   // Android: MdnsBrowser(context), or rely on MdnsInitializer
+browser.browse(setOf(ServiceType.parse("_airplay._tcp")), timeout = 10.seconds)
+browser.changes.collect { change ->
     when (change) {
         is ServiceChange.Found -> println("${change.service.name} at ${change.service.preferredAddress}:${change.service.port}")
         is ServiceChange.Updated -> println("${change.service.name} changed")
@@ -49,16 +53,16 @@ client.changes.collect { change ->
 Swift (via SKIE):
 
 ```swift
-let client = try Mdns.shared.createClient(bindInterface: nil)
-try await client.browse(types: [ServiceType.companion.parse(value: "_airplay._tcp")], timeout: nil)
-for await services in client.services { render(Array(services.values)) }
+let browser = try Mdns.shared.createBrowser(bindInterface: nil)
+try await browser.browse(types: [ServiceType.companion.parse(value: "_airplay._tcp")], timeout: nil)
+for await services in browser.services { render(Array(services.values)) }
 ```
 
 ### Platform setup
 
 - **iOS / macOS:** list every browsed type under `NSBonjourServices` in the app's
   `Info.plist` and add `NSLocalNetworkUsageDescription`; a denied Local Network
-  prompt surfaces as `MdnsError.PermissionDenied` on `client.errors`.
+  prompt surfaces as `MdnsError.PermissionDenied` on `browser.errors`.
 - **Android:** nothing — the library manifest contributes `INTERNET` and
   registers `MdnsInitializer`.
 - **JVM:** the process binds UDP 5353 shared with the OS responder; a
@@ -75,10 +79,10 @@ Try it on your LAN: `./gradlew :jvm-cli:run --args="_airplay._tcp --timeout 10"`
 ```kotlin
 // gradle/libs.versions.toml
 [libraries]
-mdns = { module = "com.happycodelucky.mdns:mdns", version = "0.0.0" }
+mdns-browser = { module = "com.happycodelucky.mdns:mdns-browser", version = "0.0.0" }
 
 // build.gradle.kts (commonMain)
-implementation(libs.mdns)
+implementation(libs.mdns.browser)
 ```
 <!-- x-release-version-end -->
 
