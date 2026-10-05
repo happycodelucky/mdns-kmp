@@ -51,6 +51,7 @@ kotlin {
 
         androidMain.dependencies {
             implementation(libs.kotlinx.coroutines.android)
+            implementation(libs.androidx.startup.runtime)
         }
 
         // androidHostTest is created by the convention plugin's
@@ -126,8 +127,8 @@ mavenPublishing {
     pom {
         name.set("mDNS")
         description.set(
-            "A Kotlin Multiplatform library for iOS, macOS, Android, and JVM. " +
-                "TODO: describe what mDNS does.",
+            "A Kotlin Multiplatform mDNS / DNS-SD service browser for iOS, macOS, Android, and JVM: " +
+                "dns_sd on Apple, NsdManager on Android, and a built-in RFC 6762 querier on the JVM.",
         )
     }
 }

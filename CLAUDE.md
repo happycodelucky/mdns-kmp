@@ -9,8 +9,15 @@ contract a contributor (human or agent) reads first. Start here, then
 
 ## 1. Scope
 
-> **TODO (fill this in):** describe what mDNS does — the problem it
-> solves, what's *in* the shared library and what's deliberately *not*.
+mDNS is a **DNS-SD service browser** over multicast DNS: callers name service
+types (`_airplay._tcp`, …) and get a live registry of *resolved* services (host,
+port, addresses, TXT). **Browse only** — advertising/responding is out of scope
+(crawl → walk → run; a responder may come later as its own decision).
+
+Backends (LESSONS D-006/D-007): Apple → `dns_sd` (mDNSResponder, one
+`appleMain` implementation for iOS + macOS); Android → `NsdManager`; JVM → the
+built-in RFC 6762 querier in `commonMain` (`internal/querier/`) over a
+`java.net` socket. All three feed `internal/ServiceRegistry` (D-008).
 
 - **Shared (in `:mdns`):** the library's business logic. Headless — no UI
   dependencies. Each platform app consumes the library's `StateFlow`/`SharedFlow`
@@ -171,7 +178,17 @@ it's what stops an accidental rename or removed function from breaking consumers
 
 ## 9. Platform notes
 
-Fill in as your library's platform needs become concrete. Common gotchas:
+- **Apple:** the host app needs `NSBonjourServices` (every browsed type) and
+  `NSLocalNetworkUsageDescription`; a denial is `MdnsError.PermissionDenied` on
+  `errors`. No multicast entitlement (dns_sd goes through mDNSResponder).
+- **Android:** `NsdManager` only — no MulticastLock. API 34+ subscribes for live
+  updates; API 30–33 resolves once, serially. `hostname` is always null.
+- **JVM:** binds 5353 shared with the OS responder; QM questions only (N-012).
+- **Live checks:** `MDNS_LIVE_TESTS=true ./gradlew :mdns:macosArm64Test` browses
+  the real LAN through dns_sd; `./gradlew :jvm-cli:run --args="_airplay._tcp"`
+  does the same through the JVM querier.
+
+Template notes:
 - **iOS:** capabilities like multicast networking need entitlements (Apple gates
   some behind a request form); plain-HTTP LAN access needs an ATS exception in
   the *host app's* Info.plist. The library can't set these.

@@ -1,34 +1,56 @@
 //
 //  ContentView.swift
-//  mdns — shared SwiftUI, used by both the iOS and macOS samples.
+//  mdns — shared SwiftUI sample for iOS and macOS.
 //
-//  Demonstrates consuming the Kotlin Multiplatform library from Swift via the
-//  SKIE-enhanced XCFramework. `import MdnsKit` brings in the generated
-//  Swift API; `Greeter` is the placeholder Kotlin class. SKIE bridges Kotlin
-//  suspend functions to async/await and Flow to AsyncSequence — grow this view
-//  into your real sample once the template is rendered.
+//  Browses a few common service types through MdnsKit (dns_sd underneath) and
+//  lists what resolves. SKIE bridges `services` (a Kotlin StateFlow) to an
+//  AsyncSequence and `browse` (a suspend function) to async/await.
+//
+//  Every browsed type must also be listed under NSBonjourServices in the app's
+//  Info.plist (see project.yml) — otherwise dns_sd reports PolicyDenied.
 //
 
 import SwiftUI
 import MdnsKit
 
 struct ContentView: View {
-    @State private var greeting: String = ""
+    @State private var services: [DiscoveredService] = []
+    @State private var error: String?
+
+    private static let types = ["_airplay._tcp", "_companion-link._tcp", "_googlecast._tcp", "_hap._tcp"]
 
     var body: some View {
-        VStack(spacing: 16) {
-            Image(systemName: "swift")
-                .font(.system(size: 48))
-                .foregroundStyle(.tint)
-            Text(greeting.isEmpty ? "…" : greeting)
-                .font(.title2)
-                .multilineTextAlignment(.center)
+        NavigationStack {
+            List(services, id: \.key) { service in
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(service.name).font(.headline)
+                    Text("\(service.type.description()) \(service.preferredAddress):\(service.port)")
+                        .font(.subheadline)
+                    Text(service.txt.map { "\($0.key)=\($0.value)" }.sorted().joined(separator: " "))
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                        .lineLimit(2)
+                }
+            }
+            .navigationTitle("\(services.count) services")
+            .overlay {
+                if let error { Text(error).foregroundStyle(.red).padding() }
+            }
         }
-        .padding()
-        .onAppear {
-            // Call the Kotlin library. `Greeter` and `greet()` come from the
-            // generated MdnsKit module.
-            greeting = Greeter().greet()
+        .task { await browse() }
+    }
+
+    private func browse() async {
+        do {
+            let client = try Mdns.shared.createClient(bindInterface: nil)
+            defer { client.close() }
+            let types = Set(Self.types.map { ServiceType.companion.parse(value: $0) })
+            try await client.browse(types: types, timeout: nil)
+            for await snapshot in client.services {
+                services = snapshot.values.sorted { $0.name < $1.name }
+            }
+        } catch {
+            self.error = error.localizedDescription
         }
     }
 }

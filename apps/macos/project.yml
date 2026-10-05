@@ -31,6 +31,14 @@ targets:
       properties:
         CFBundleDisplayName: mDNS
         CFBundleShortVersionString: "0.1.0"
+        # dns_sd only browses types listed here, and the first browse shows the
+        # Local Network prompt with this text. Keep in sync with ContentView.types.
+        NSLocalNetworkUsageDescription: "Finds media devices and accessories on your network."
+        NSBonjourServices:
+          - _airplay._tcp
+          - _companion-link._tcp
+          - _googlecast._tcp
+          - _hap._tcp
         CFBundleVersion: "1"
         LSApplicationCategoryType: public.app-category.developer-tools
     settings:

@@ -1,23 +1,38 @@
 /*
- * mdns — Android sample entry point.
+ * mdns — Android sample: a live list of nearby services.
  *
- * Minimal Compose screen that calls the `:mdns` library and shows the result.
- * Grow this into your real sample UI once the template is rendered.
+ * Browses a handful of common types through the library's NsdManager backend and
+ * renders the registry as it changes — a manual end-to-end check on a device or
+ * emulator.
  */
 package com.happycodelucky.mdns.example.android
 
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
-import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.Alignment
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
-import com.happycodelucky.mdns.Greeter
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.happycodelucky.mdns.MdnsClient
+import com.happycodelucky.mdns.ServiceType
+
+private val BROWSED_TYPES =
+    setOf("_airplay._tcp", "_companion-link._tcp", "_googlecast._tcp", "_androidtvremote2._tcp").map(ServiceType::parse).toSet()
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -25,7 +40,7 @@ class MainActivity : ComponentActivity() {
         setContent {
             MaterialTheme {
                 Surface(modifier = Modifier.fillMaxSize()) {
-                    GreetingScreen()
+                    BrowserScreen()
                 }
             }
         }
@@ -33,8 +48,22 @@ class MainActivity : ComponentActivity() {
 }
 
 @Composable
-private fun GreetingScreen() {
-    Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-        Text(text = Greeter().greet())
+private fun BrowserScreen() {
+    val context = LocalContext.current.applicationContext
+    val client = remember { MdnsClient(context) }
+    DisposableEffect(client) { onDispose { client.close() } }
+    LaunchedEffect(client) { client.browse(BROWSED_TYPES) }
+    val services by client.services.collectAsStateWithLifecycle()
+
+    LazyColumn(modifier = Modifier.fillMaxSize().padding(16.dp)) {
+        item { Text("${services.size} services", style = MaterialTheme.typography.titleLarge) }
+        items(services.values.sortedWith(compareBy({ it.name }, { it.type.toString() })), key = { it.key }) { service ->
+            Column(modifier = Modifier.padding(vertical = 8.dp)) {
+                Text(service.name, style = MaterialTheme.typography.titleMedium)
+                Text("${service.type}  ${service.preferredAddress}:${service.port}", style = MaterialTheme.typography.bodyMedium)
+                Text(service.txt.entries.joinToString(" ") { "${it.key}=${it.value}" }, style = MaterialTheme.typography.bodySmall)
+            }
+            HorizontalDivider()
+        }
     }
 }

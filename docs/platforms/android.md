@@ -4,10 +4,19 @@ title: Android
 
 # Android
 
-TODO: document anything Android consumers need beyond the dependency.
+The Android backend is `NsdManager`, the platform mDNS service. The library
+manifest contributes the only permission it needs (`INTERNET`, normal
+protection — no runtime prompt) and registers `MdnsInitializer` with
+androidx.startup so `MdnsClient()` works without a Context. If your app
+disables `InitializationProvider`, use `MdnsClient(context)`.
 
-If the library does networking, note any required permissions (e.g.
-`INTERNET`, `ACCESS_NETWORK_STATE`) and — for multicast/SSDP-style discovery —
-acquiring a `WifiManager.MulticastLock` so the OS doesn't filter multicast
-packets. Mention the minimum supported `minSdk` and any runtime permissions the
-host app must request.
+No `WifiManager.MulticastLock` is needed: the system service owns the socket.
+Because of that, discovery also works on the emulator.
+
+- **Android 14+ (API 34):** services update live — TXT, port, and address
+  changes arrive as `ServiceChange.Updated`.
+- **Android 11–13 (API 30–33):** each service is resolved once (resolves run one
+  at a time, a platform limit); later TXT changes aren't reported.
+
+`DiscoveredService.hostname` is always `null` on Android: `NsdManager` doesn't
+expose the SRV host. Minimum SDK: 30.

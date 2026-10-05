@@ -7,12 +7,23 @@
 ![Kotlin 2.4](https://img.shields.io/badge/Kotlin-2.4-7F52FF.svg?style=for-the-badge&logo=kotlin&logoColor=white)
 ![License: Apache 2.0](https://img.shields.io/badge/License-Apache_2.0-blue.svg?style=for-the-badge)
 
-> **TODO:** one-paragraph description of what mDNS does, behind one
-> Kotlin Multiplatform API for iOS, macOS, Android, and the JVM.
+A Kotlin Multiplatform **mDNS / DNS-SD service browser** for iOS, macOS,
+Android, and the JVM. Browse for `_airplay._tcp`, `_googlecast._tcp`, or any
+other DNS-SD type and get a live registry of *resolved* services — name, host,
+port, addresses, and TXT record — as a `StateFlow`, with the deltas as a change
+stream.
+
+Browse only: mDNS never advertises services.
+
+| Platform | Backend | Why |
+|---|---|---|
+| iOS, macOS | `dns_sd` → system **mDNSResponder** | The OS's own continuously-querying mDNS stack. No multicast entitlement. |
+| Android | **`NsdManager`** (the platform mDNS service) | No multicast lock; works on the emulator. Live updates on Android 14+. |
+| JVM | Built-in **RFC 6762 querier** | Keeps querying with backoff for as long as the browse runs, so a device that slept through the first queries is still found — unlike jmDNS's single burst. |
 
 UI is out of scope — mDNS is the headless `:mdns` KMP module
-(see [`CLAUDE.md`](CLAUDE.md) §1). Each platform app consumes it natively; see
-[`apps/`](apps/) for samples on every platform.
+(see [`CLAUDE.md`](CLAUDE.md) §1). See [`apps/`](apps/) for samples on every
+platform.
 
 ## Modules
 
@@ -24,12 +35,37 @@ UI is out of scope — mDNS is the headless `:mdns` KMP module
 ## Quick example
 
 ```kotlin
-import com.happycodelucky.mdns.Greeter
-
-println(Greeter().greet())   // "Hello from <platform>"
+val client = MdnsClient()   // Android: MdnsClient(context), or rely on MdnsInitializer
+client.browse(setOf(ServiceType.parse("_airplay._tcp")), timeout = 10.seconds)
+client.changes.collect { change ->
+    when (change) {
+        is ServiceChange.Found -> println("${change.service.name} at ${change.service.preferredAddress}:${change.service.port}")
+        is ServiceChange.Updated -> println("${change.service.name} changed")
+        is ServiceChange.Removed -> println("${change.service.name} left (${change.reason})")
+    }
+}
 ```
 
-Replace the placeholder `Greeter` with your real API.
+Swift (via SKIE):
+
+```swift
+let client = try Mdns.shared.createClient(bindInterface: nil)
+try await client.browse(types: [ServiceType.companion.parse(value: "_airplay._tcp")], timeout: nil)
+for await services in client.services { render(Array(services.values)) }
+```
+
+### Platform setup
+
+- **iOS / macOS:** list every browsed type under `NSBonjourServices` in the app's
+  `Info.plist` and add `NSLocalNetworkUsageDescription`; a denied Local Network
+  prompt surfaces as `MdnsError.PermissionDenied` on `client.errors`.
+- **Android:** nothing — the library manifest contributes `INTERNET` and
+  registers `MdnsInitializer`.
+- **JVM:** the process binds UDP 5353 shared with the OS responder; a
+  multi-homed host browses on every up IPv4 interface (or pass
+  `bindInterface = "en0"`).
+
+Try it on your LAN: `./gradlew :jvm-cli:run --args="_airplay._tcp --timeout 10"`.
 
 ## Install
 
@@ -68,7 +104,6 @@ mise trust && mise install
 
 mise run check         # ktlint + detekt + every test target — the done gate
 mise run test:jvm      # fast inner loop
-mise run build:src     # assemble the library
 mise run open:macos    # build XCFramework + xcodegen + open Xcode (or open:ios / open:android)
 mise tasks             # full task list
 ```

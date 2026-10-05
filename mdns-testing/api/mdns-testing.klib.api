@@ -6,8 +6,32 @@
 // - Show declarations: true
 
 // Library unique name: <com.happycodelucky.mdns:mdns-testing>
-final class com.happycodelucky.mdns.testing/FakeGreeter { // com.happycodelucky.mdns.testing/FakeGreeter|null[0]
-    constructor <init>(kotlin/String = ...) // com.happycodelucky.mdns.testing/FakeGreeter.<init>|<init>(kotlin.String){}[0]
+final class com.happycodelucky.mdns.testing/FakeMdnsClient : com.happycodelucky.mdns/MdnsClient { // com.happycodelucky.mdns.testing/FakeMdnsClient|null[0]
+    constructor <init>() // com.happycodelucky.mdns.testing/FakeMdnsClient.<init>|<init>(){}[0]
 
-    final fun greet(): kotlin/String // com.happycodelucky.mdns.testing/FakeGreeter.greet|greet(){}[0]
+    final val browseCalls // com.happycodelucky.mdns.testing/FakeMdnsClient.browseCalls|{}browseCalls[0]
+        final fun <get-browseCalls>(): kotlin.collections/List<kotlin/Pair<kotlin.collections/Set<com.happycodelucky.mdns/ServiceType>, kotlin.time/Duration?>> // com.happycodelucky.mdns.testing/FakeMdnsClient.browseCalls.<get-browseCalls>|<get-browseCalls>(){}[0]
+    final val browsedTypes // com.happycodelucky.mdns.testing/FakeMdnsClient.browsedTypes|{}browsedTypes[0]
+        final fun <get-browsedTypes>(): kotlinx.coroutines.flow/StateFlow<kotlin.collections/Set<com.happycodelucky.mdns/ServiceType>> // com.happycodelucky.mdns.testing/FakeMdnsClient.browsedTypes.<get-browsedTypes>|<get-browsedTypes>(){}[0]
+    final val changes // com.happycodelucky.mdns.testing/FakeMdnsClient.changes|{}changes[0]
+        final fun <get-changes>(): kotlinx.coroutines.flow/SharedFlow<com.happycodelucky.mdns/ServiceChange> // com.happycodelucky.mdns.testing/FakeMdnsClient.changes.<get-changes>|<get-changes>(){}[0]
+    final val errors // com.happycodelucky.mdns.testing/FakeMdnsClient.errors|{}errors[0]
+        final fun <get-errors>(): kotlinx.coroutines.flow/SharedFlow<com.happycodelucky.mdns/MdnsError> // com.happycodelucky.mdns.testing/FakeMdnsClient.errors.<get-errors>|<get-errors>(){}[0]
+    final val services // com.happycodelucky.mdns.testing/FakeMdnsClient.services|{}services[0]
+        final fun <get-services>(): kotlinx.coroutines.flow/StateFlow<kotlin.collections/Map<kotlin/String, com.happycodelucky.mdns/DiscoveredService>> // com.happycodelucky.mdns.testing/FakeMdnsClient.services.<get-services>|<get-services>(){}[0]
+
+    final var browseFailure // com.happycodelucky.mdns.testing/FakeMdnsClient.browseFailure|{}browseFailure[0]
+        final fun <get-browseFailure>(): com.happycodelucky.mdns/MdnsError? // com.happycodelucky.mdns.testing/FakeMdnsClient.browseFailure.<get-browseFailure>|<get-browseFailure>(){}[0]
+        final fun <set-browseFailure>(com.happycodelucky.mdns/MdnsError?) // com.happycodelucky.mdns.testing/FakeMdnsClient.browseFailure.<set-browseFailure>|<set-browseFailure>(com.happycodelucky.mdns.MdnsError?){}[0]
+    final var isClosed // com.happycodelucky.mdns.testing/FakeMdnsClient.isClosed|{}isClosed[0]
+        final fun <get-isClosed>(): kotlin/Boolean // com.happycodelucky.mdns.testing/FakeMdnsClient.isClosed.<get-isClosed>|<get-isClosed>(){}[0]
+
+    final fun close() // com.happycodelucky.mdns.testing/FakeMdnsClient.close|close(){}[0]
+    final suspend fun browse(kotlin.collections/Set<com.happycodelucky.mdns/ServiceType>, kotlin.time/Duration?) // com.happycodelucky.mdns.testing/FakeMdnsClient.browse|browse(kotlin.collections.Set<com.happycodelucky.mdns.ServiceType>;kotlin.time.Duration?){}[0]
+    final suspend fun clearServices() // com.happycodelucky.mdns.testing/FakeMdnsClient.clearServices|clearServices(){}[0]
+    final suspend fun fail(com.happycodelucky.mdns/MdnsError) // com.happycodelucky.mdns.testing/FakeMdnsClient.fail|fail(com.happycodelucky.mdns.MdnsError){}[0]
+    final suspend fun found(com.happycodelucky.mdns/DiscoveredService) // com.happycodelucky.mdns.testing/FakeMdnsClient.found|found(com.happycodelucky.mdns.DiscoveredService){}[0]
+    final suspend fun remove(com.happycodelucky.mdns/DiscoveredService, com.happycodelucky.mdns/ServiceChange.Removed.Reason = ...) // com.happycodelucky.mdns.testing/FakeMdnsClient.remove|remove(com.happycodelucky.mdns.DiscoveredService;com.happycodelucky.mdns.ServiceChange.Removed.Reason){}[0]
+    final suspend fun stopBrowse() // com.happycodelucky.mdns.testing/FakeMdnsClient.stopBrowse|stopBrowse(){}[0]
+    final suspend fun update(com.happycodelucky.mdns/DiscoveredService) // com.happycodelucky.mdns.testing/FakeMdnsClient.update|update(com.happycodelucky.mdns.DiscoveredService){}[0]
 }

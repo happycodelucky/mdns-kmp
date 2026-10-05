@@ -4,9 +4,16 @@ title: Overview
 
 # mDNS
 
-TODO: describe your library. mDNS is a Kotlin Multiplatform library
-targeting iOS, macOS, Android, and JVM. Replace this paragraph with a short,
-concrete description of what the library does and who it's for.
+mDNS is a Kotlin Multiplatform **DNS-SD service browser** for iOS, macOS,
+Android, and the JVM. Ask for one or more service types and it keeps a live
+registry of resolved services — name, host, port, addresses, and TXT record —
+using the most reliable mDNS stack each platform has:
+
+- **iOS / macOS:** `dns_sd`, backed by the system mDNSResponder.
+- **Android:** `NsdManager`, the platform mDNS service.
+- **JVM:** a built-in RFC 6762 querier.
+
+It only browses; it never advertises services.
 
 ## Install
 
@@ -16,6 +23,5 @@ dependencies {
 }
 ```
 
-The library ships for four targets: iOS, macOS, Android, and JVM. See
-[Installation](installation.md) for the full Gradle and Swift Package Manager
-instructions.
+See [Installation](installation.md) for the full Gradle and Swift Package Manager
+instructions, and [Getting started](getting-started.md) for a first browse.

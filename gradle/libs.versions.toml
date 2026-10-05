@@ -108,6 +108,11 @@ kotlinx-atomicfu = "0.33.0"
 # module that logs (CLAUDE.md §5). Not injected by the convention plugin.
 kermit = "2.2.0"
 
+# --- Android startup --------------------------------------------------------
+# androidx.startup — hosts MdnsInitializer, which captures the application
+# Context before Application.onCreate so `MdnsClient()` needs no Context.
+androidx-startup = "1.2.0"
+
 # --- Sample-app deps (apps/android only — iOS/macOS consume via SPM) ---------
 androidx-activity-compose = "1.13.0"
 androidx-lifecycle-runtime-compose = "2.11.0"
@@ -135,6 +140,9 @@ kotlinx-coroutines-core = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-c
 kotlinx-coroutines-android = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-android", version.ref = "kotlinx-coroutines" }
 kotlinx-coroutines-test = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-test", version.ref = "kotlinx-coroutines" }
 kotlinx-atomicfu = { module = "org.jetbrains.kotlinx:atomicfu", version.ref = "kotlinx-atomicfu" }
+
+# --- Android startup --------------------------------------------------------
+androidx-startup-runtime = { module = "androidx.startup:startup-runtime", version.ref = "androidx-startup" }
 
 # --- Logging ----------------------------------------------------------------
 kermit = { module = "co.touchlab:kermit", version.ref = "kermit" }

@@ -1,20 +1,28 @@
 ---
-title: Example
+title: Find Apple TVs
 ---
 
-# Example
+# Find Apple TVs
 
-TODO: replace this with a real, task-focused recipe. A recipe answers one
-"how do I…?" question with a short, copy-pasteable snippet and just enough prose
-to explain the moving parts.
+An Apple TV advertises both `_airplay._tcp` and `_companion-link._tcp` under the
+same instance name, and its Companion TXT record carries the model (`rpMd`).
+Browse both and join them by name:
 
 ```kotlin
-import com.happycodelucky.mdns.Greeter
+val airplay = ServiceType.parse("_airplay._tcp")
+val companion = ServiceType.parse("_companion-link._tcp")
 
-// A minimal end-to-end example. Swap `Greeter` for your real API.
-val message = Greeter().greet()
-println(message)
+client.browse(setOf(airplay, companion), timeout = 10.seconds)
+client.services
+    .map { services ->
+        val byName = services.values.groupBy { it.name }
+        byName.values.mapNotNull { records ->
+            val c = records.firstOrNull { it.type == companion } ?: return@mapNotNull null
+            records.firstOrNull { it.type == airplay } ?: return@mapNotNull null
+            c.takeIf { it.txtValue("rpMd")?.startsWith("AppleTV") == true }
+        }
+    }.collect { appleTvs -> render(appleTvs) }
 ```
 
-Each recipe page must contain at least one fenced code block — `docs/check.py`
-enforces this for everything under `recipes/`.
+TXT keys are case-insensitive in DNS-SD, so use `txtValue(key)` rather than
+indexing `txt` directly.

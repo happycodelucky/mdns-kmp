@@ -1,15 +1,74 @@
 /*
- * mdns — JVM CLI sample.
+ * mdns — JVM CLI sample and live-LAN harness.
  *
- * Constructs the library's public API and prints the result. Replace the body
- * with a real harness for your library once the template is rendered.
+ * Browses the given service types with the JVM querier and prints every change
+ * as it happens — the quickest way to check discovery against real devices.
  *
- * Run: mise run build:jvm && ./gradlew :jvm-cli:run
+ * Run: ./gradlew :jvm-cli:run --args="_airplay._tcp _companion-link._tcp --timeout 10"
+ *   --timeout <seconds>   stop after this long (default 10; 0 = until Ctrl-C)
+ *   --interface <name>    browse on one interface only (e.g. en0)
  */
 package com.happycodelucky.mdns.cli
 
-import com.happycodelucky.mdns.Greeter
+import com.happycodelucky.mdns.DiscoveredService
+import com.happycodelucky.mdns.MdnsClient
+import com.happycodelucky.mdns.ServiceChange
+import com.happycodelucky.mdns.ServiceType
+import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.cancelChildren
+import kotlinx.coroutines.flow.launchIn
+import kotlinx.coroutines.flow.onEach
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeoutOrNull
+import kotlin.system.exitProcess
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.seconds
+import kotlin.time.TimeSource
 
-fun main() {
-    println(Greeter().greet())
+private val DEFAULT_TYPES = listOf("_airplay._tcp", "_companion-link._tcp", "_googlecast._tcp", "_hap._tcp")
+
+fun main(args: Array<String>) {
+    var timeoutSeconds = 10L
+    var bindInterface: String? = null
+    val typeArgs = mutableListOf<String>()
+    val iterator = args.iterator()
+    while (iterator.hasNext()) {
+        when (val arg = iterator.next()) {
+            "--timeout" -> timeoutSeconds = iterator.next().toLong()
+            "--interface" -> bindInterface = iterator.next()
+            else -> typeArgs += arg
+        }
+    }
+    val types =
+        typeArgs.ifEmpty { DEFAULT_TYPES }.map {
+            ServiceType.parseOrNull(it) ?: run {
+                System.err.println("Not a service type: $it (expected e.g. _airplay._tcp)")
+                exitProcess(2)
+            }
+        }
+
+    val started = TimeSource.Monotonic.markNow()
+    MdnsClient(bindInterface).use { client ->
+        runBlocking {
+            client.changes
+                    .onEach { change ->
+                        val at = "%6.2fs".format(started.elapsedNow().inWholeMilliseconds / 1000.0)
+                        when (change) {
+                            is ServiceChange.Found -> println("$at  +  ${describe(change.service)}")
+                            is ServiceChange.Updated -> println("$at  ~  ${describe(change.service)}")
+                            is ServiceChange.Removed -> println("$at  -  ${change.service.name} (${change.reason})")
+                        }
+                    }.launchIn(this)
+            client.errors.onEach { System.err.println("error: ${it.message}") }.launchIn(this)
+            client.browse(types.toSet())
+            System.err.println("Browsing ${types.joinToString()}…")
+            withTimeoutOrNull(if (timeoutSeconds > 0) timeoutSeconds.seconds else Duration.INFINITE) { awaitCancellation() }
+            System.err.println("${client.services.value.size} service(s) resolved.")
+            coroutineContext.cancelChildren()
+        }
+    }
 }
+
+private fun describe(service: DiscoveredService): String =
+    "${service.name} [${service.type}] ${service.hostname}:${service.port} " +
+        "${service.addresses.joinToString(",")} ${service.txt.entries.joinToString(" ") { "${it.key}=${it.value}" }}"
