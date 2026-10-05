@@ -38,24 +38,67 @@ framework, whichever modules it carries.
 
 ## Quick example
 
+Browse, then render the live list — `services` always holds the current set of
+resolved services, so a UI just collects it:
+
 ```kotlin
-val browser = MdnsBrowser()   // Android: MdnsBrowser(context), or rely on MdnsInitializer
-browser.browse(setOf(ServiceType.parse("_airplay._tcp")), timeout = 10.seconds)
+import com.happycodelucky.mdns.Availability
+import com.happycodelucky.mdns.ServiceType
+import com.happycodelucky.mdns.browser.MdnsBrowser
+import com.happycodelucky.mdns.browser.MdnsBrowserOptions
+
+val browser =
+    MdnsBrowser(   // Android: MdnsBrowser(context), or rely on MdnsInitializer
+        options = MdnsBrowserOptions(minimumAvailability = Availability.Stale),
+    )
+
+browser.browse(
+    setOf(
+        ServiceType.parse("_airplay._tcp"),
+        ServiceType.parse("_googlecast._tcp"),
+    ),
+)
+
+browser.services.collect { services ->
+    services.values
+        .sortedBy { it.name }
+        .forEach { service ->
+            val badge = if (service.availability == Availability.Stale) " (may be offline)" else ""
+            println("${service.name}$badge — ${service.type} at ${service.preferredAddress}:${service.port}")
+        }
+}
+```
+
+```text
+Game Room — _airplay._tcp at 192.168.0.234:7000
+Living Room TV (may be offline) — _googlecast._tcp at 192.168.0.40:8009
+```
+
+Prefer deltas? `changes` streams the same list as events:
+
+```kotlin
 browser.changes.collect { change ->
     when (change) {
-        is ServiceChange.Found -> println("${change.service.name} at ${change.service.preferredAddress}:${change.service.port}")
-        is ServiceChange.Updated -> println("${change.service.name} changed")
-        is ServiceChange.Removed -> println("${change.service.name} left (${change.reason})")
+        is ServiceChange.Found -> println("+ ${change.service.name}")
+        is ServiceChange.Updated -> println("~ ${change.service.name} (${change.service.availability})")
+        is ServiceChange.Removed -> println("- ${change.service.name} (${change.reason})")
     }
 }
 ```
+
+Call `browser.close()` when done; `stopBrowse()` stops querying but keeps the list.
 
 Swift (via SKIE):
 
 ```swift
 let browser = try Mdns.shared.createBrowser(bindInterface: nil)
+defer { browser.close() }
 try await browser.browse(types: [ServiceType.companion.parse(value: "_airplay._tcp")], timeout: nil)
-for await services in browser.services { render(Array(services.values)) }
+for await services in browser.services {
+    for service in services.values.sorted(by: { $0.name < $1.name }) {
+        print("\(service.name) \(service.preferredAddress):\(service.port) \(service.availability)")
+    }
+}
 ```
 
 ### Services that come and go
