@@ -79,8 +79,8 @@ jobs:
         with:
           name: fast-reports
           path: |
-            src/build/reports/
-            src-testing/build/reports/
+            mdns/build/reports/
+            mdns-testing/build/reports/
             build/reports/dependency-analysis/
           if-no-files-found: ignore
 
@@ -131,7 +131,7 @@ jobs:
           mise run build:xcframework
 
       # Every jar and the AAR a release uploads must carry llms.txt +
-      # llms-full.txt (template.publish). Publishing to ~/.m2 builds exactly
+      # llms-full.txt (mdns.publish). Publishing to ~/.m2 builds exactly
       # those artifacts, unsigned — the AAR and the Kotlin/Native sources jars
       # are only built here, on the Apple leg.
       - name: Verify llms.txt ships in every artifact
@@ -140,14 +140,14 @@ jobs:
       - name: Upload XCFramework
         uses: actions/upload-artifact@v7
         with:
-          name: __DISPLAY_NAME__-${{ steps.version.outputs.VERSION }}.xcframework
-          path: src/build/XCFrameworks/release/__FRAMEWORK__.xcframework
+          name: mDNS-${{ steps.version.outputs.VERSION }}.xcframework
+          path: mdns/build/XCFrameworks/release/MdnsKit.xcframework
           # `warn` (not `error`) so the UN-RENDERED template repo's own CI stays
-          # green: here __FRAMEWORK__ is a literal token, so the path never
+          # green: here MdnsKit is a literal token, so the path never
           # matches and the build produces SrcKit.xcframework instead. `mise run
           # init` flips this to `error` in the rendered project, where the path
           # resolves and a missing artifact is a real failure.
-          if-no-files-found: warn
+          if-no-files-found: error
 
       - name: Upload test reports on failure
         if: failure()
@@ -155,6 +155,6 @@ jobs:
         with:
           name: test-reports-${{ steps.version.outputs.VERSION }}
           path: |
-            src/build/reports/tests/
-            src/build/reports/ktlint/
+            mdns/build/reports/tests/
+            mdns/build/reports/ktlint/
           if-no-files-found: ignore

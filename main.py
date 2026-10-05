@@ -6,7 +6,7 @@ for install snippets, version-pinning notes, etc., and an `api_reference()`
 macro that renders the committed public-API dumps (docs/reference.md).
 
 `version` resolution order:
-  1. LIBRARY_VERSION env var — the Release workflow passes the version it
+  1. MDNS_VERSION env var — the Release workflow passes the version it
      just published when it deploys the site (docs.yml).
   2. `version=` in gradle.properties: the last version released from main,
      bumped by each release PR (scripts/changeset.py). No network, no `gh`.
@@ -41,7 +41,7 @@ def _committed_version() -> str | None:
 
 def _resolve_version() -> str:
     """Compute the version string the docs should render."""
-    env_version = os.environ.get("LIBRARY_VERSION", "").strip()
+    env_version = os.environ.get("MDNS_VERSION", "").strip()
     if env_version:
         return env_version.lstrip("v")
 

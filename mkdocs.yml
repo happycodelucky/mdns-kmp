@@ -1,4 +1,4 @@
-# __DISPLAY_NAME__ docs site.
+# mDNS docs site.
 #
 # Source of truth for docs structure. Auto-discovery is deliberately disabled —
 # explicit `nav:` keeps page ordering deterministic, the way Wire does it.
@@ -7,11 +7,11 @@
 #   .venv/bin/mkdocs serve   # local preview at http://localhost:8000
 #   .venv/bin/mkdocs build --strict   # fails on broken internal links / nav drift
 
-site_name: __DISPLAY_NAME__
+site_name: mDNS
 site_description: A Kotlin Multiplatform library for iOS, macOS, Android, and JVM.
-site_url: https://happycodelucky.github.io/__REPO__/
-repo_name: happycodelucky/__REPO__
-repo_url: https://github.com/happycodelucky/__REPO__
+site_url: https://happycodelucky.github.io/mdns-kmp/
+repo_name: happycodelucky/mdns-kmp
+repo_url: https://github.com/happycodelucky/mdns-kmp
 edit_uri: edit/main/docs/
 copyright: Copyright &copy; 2026 Paul Bates
 
@@ -120,7 +120,7 @@ plugins:
 extra:
   social:
     - icon: fontawesome/brands/github
-      link: https://github.com/happycodelucky/__REPO__
+      link: https://github.com/happycodelucky/mdns-kmp
 
 # Explicit nav — never auto-discovered. Page ordering matters; this file is the truth.
 nav:

@@ -4,7 +4,7 @@ title: Installation
 
 # Installation
 
-__DISPLAY_NAME__ is distributed two ways: through Maven Central for Gradle / KMP
+mDNS is distributed two ways: through Maven Central for Gradle / KMP
 consumers, and through GitHub Releases (as an XCFramework) for pure-Swift Swift
 Package Manager consumers.
 
@@ -14,7 +14,7 @@ Add the dependency directly:
 
 ```kotlin
 dependencies {
-    implementation("com.happycodelucky.__PROJECT_NAME__:__PROJECT_NAME__:{{ version }}")
+    implementation("com.happycodelucky.mdns:mdns:{{ version }}")
 }
 ```
 
@@ -22,15 +22,15 @@ Or, with a version catalog (`gradle/libs.versions.toml`):
 
 ```kotlin
 [versions]
-__PROJECT_NAME__ = "{{ version }}"
+mdns = "{{ version }}"
 
 [libraries]
-__PROJECT_NAME__ = { module = "com.happycodelucky.__PROJECT_NAME__:__PROJECT_NAME__", version.ref = "__PROJECT_NAME__" }
+mdns = { module = "com.happycodelucky.mdns:mdns", version.ref = "mdns" }
 ```
 
 ```kotlin
 dependencies {
-    implementation(libs.__PROJECT_NAME__)
+    implementation(libs.mdns)
 }
 ```
 
@@ -40,9 +40,9 @@ Add this repository as a package dependency, pinned to a release tag:
 
 ```swift
 dependencies: [
-    .package(url: "https://github.com/happycodelucky/__REPO__.git", from: "{{ version }}")
+    .package(url: "https://github.com/happycodelucky/mdns-kmp.git", from: "{{ version }}")
 ]
 ```
 
-The tagged `Package.swift` references a prebuilt `__FRAMEWORK__.xcframework`
+The tagged `Package.swift` references a prebuilt `MdnsKit.xcframework`
 release asset by URL + checksum — no Gradle build and no authentication required.

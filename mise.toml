@@ -1,4 +1,4 @@
-# mise — toolchain pins and task surface for the __PROJECT_NAME__ repo.
+# mise — toolchain pins and task surface for the mdns repo.
 # Run `mise install` to provision tools; `mise tasks` to list runnable tasks.
 #
 # This file is the task contract: humans and agents (Claude/Codex) drive every
@@ -42,35 +42,35 @@ gh       = "latest"       # release.yml uses gh.
 # symbols. The Apple-casing rule (CLAUDE.md §7) still applies to file names,
 # types, and comments.
 #
-# Both published modules (:src and :src-testing) are scoped explicitly where it
-# matters — Gradle's `check` is per-project, so `:src:check` alone never runs
-# `:src-testing`'s suite.
+# Both published modules (:mdns and :mdns-testing) are scoped explicitly where it
+# matters — Gradle's `check` is per-project, so `:mdns:check` alone never runs
+# `:mdns-testing`'s suite.
 # ---------------------------------------------------------------------------
 
 # --- build -----------------------------------------------------------------
 
 [tasks."build:src"]
-description = "Assemble the :src library (all production targets)."
-run = "./gradlew :src:assemble"
+description = "Assemble the :mdns library (all production targets)."
+run = "./gradlew :mdns:assemble"
 
 [tasks."build:ios"]
 description = "Link debug iOS framework slices (device + Apple Silicon simulator)."
 run = """
-./gradlew :src:linkDebugFrameworkIosArm64 \
-          :src:linkDebugFrameworkIosSimulatorArm64
+./gradlew :mdns:linkDebugFrameworkIosArm64 \
+          :mdns:linkDebugFrameworkIosSimulatorArm64
 """
 
 [tasks."build:macos"]
 description = "Link the debug macOS framework slice (Apple Silicon)."
-run = "./gradlew :src:linkDebugFrameworkMacosArm64"
+run = "./gradlew :mdns:linkDebugFrameworkMacosArm64"
 
 [tasks."build:android"]
 description = "Assemble the Android AAR."
-run = "./gradlew :src:assembleAndroidMain"
+run = "./gradlew :mdns:assembleAndroidMain"
 
 [tasks."build:jvm"]
 description = "Compile + jar the JVM desktop/server target."
-run = "./gradlew :src:jvmJar"
+run = "./gradlew :mdns:jvmJar"
 
 [tasks."build:samples"]
 description = "Build the Gradle sample apps (Android debug APK + JVM CLI) — `check` never builds them."
@@ -82,25 +82,25 @@ run = "./gradlew :androidApp:assembleDebug :jvm-cli:build"
 
 [tasks."build:xcframework"]
 description = "Build the release XCFramework (all slices — iosArm64, iosSimulatorArm64, macosArm64)."
-run = "./gradlew :src:assembleSrcKitXCFramework"
+run = "./gradlew :mdns:assembleMdnsKitXCFramework"
 
 # --- test ------------------------------------------------------------------
 
 [tasks.test]
 description = "Fast inner-loop tests — macOS arm64 only (covers commonTest), both modules."
-run = "./gradlew :src:macosArm64Test :src-testing:macosArm64Test"
+run = "./gradlew :mdns:macosArm64Test :mdns-testing:macosArm64Test"
 
 [tasks."test:jvm"]
 description = "JVM unit tests (fastest — no K/N compile), both modules."
-run = "./gradlew :src:jvmTest :src-testing:jvmTest"
+run = "./gradlew :mdns:jvmTest :mdns-testing:jvmTest"
 
 [tasks."test:ios"]
 description = "iOS simulator arm64 tests (slower — boots a simulator), both modules."
-run = "./gradlew :src:iosSimulatorArm64Test :src-testing:iosSimulatorArm64Test"
+run = "./gradlew :mdns:iosSimulatorArm64Test :mdns-testing:iosSimulatorArm64Test"
 
 [tasks."test:android"]
 description = "Android host unit tests, both modules."
-run = "./gradlew :src:testAndroidHostTest :src-testing:testAndroidHostTest"
+run = "./gradlew :mdns:testAndroidHostTest :mdns-testing:testAndroidHostTest"
 
 [tasks."test:apple"]
 description = "Both Apple test targets (macOS arm64 + iOS simulator arm64)."
@@ -114,15 +114,15 @@ depends = ["test", "test:ios", "test:android", "test:jvm"]
 
 [tasks.check]
 description = "Full local check — what CI runs: ktlint + detekt + every test target, both modules."
-run = "./gradlew :src:check :src-testing:check"
+run = "./gradlew :mdns:check :mdns-testing:check"
 
 [tasks.lint]
 description = "ktlint + detekt only (no tests), both modules."
-run = "./gradlew :src:ktlintCheck :src:detekt :src-testing:ktlintCheck :src-testing:detekt"
+run = "./gradlew :mdns:ktlintCheck :mdns:detekt :mdns-testing:ktlintCheck :mdns-testing:detekt"
 
 [tasks.format]
 description = "Auto-fix ktlint findings where possible, both modules."
-run = "./gradlew :src:ktlintFormat :src-testing:ktlintFormat"
+run = "./gradlew :mdns:ktlintFormat :mdns-testing:ktlintFormat"
 
 # --- public API / ABI ------------------------------------------------------
 # The committed dumps under <module>/api/ are the reference for the public
@@ -132,11 +132,11 @@ run = "./gradlew :src:ktlintFormat :src-testing:ktlintFormat"
 
 [tasks."api:check"]
 description = "Verify the public API/ABI matches the committed dump (also runs inside `check`)."
-run = "./gradlew :src:checkKotlinAbi :src-testing:checkKotlinAbi"
+run = "./gradlew :mdns:checkKotlinAbi :mdns-testing:checkKotlinAbi"
 
 [tasks."api:dump"]
 description = "Regenerate the committed public API/ABI dump after an INTENTIONAL public change. Review + commit the api/ diff."
-run = "./gradlew :src:updateKotlinAbi :src-testing:updateKotlinAbi"
+run = "./gradlew :mdns:updateKotlinAbi :mdns-testing:updateKotlinAbi"
 
 # --- build health ----------------------------------------------------------
 
@@ -167,7 +167,7 @@ description = "Rebuild the debug XCFramework and point /Package.swift at it (loc
 # remote `.binaryTarget(url:checksum:)` form exists only on each vX.Y.Z tag
 # (.github/PUBLISHING.md). KMMBridge's rewrite differs from the committed file:
 # don't commit it — `mise run spm:restore` restores it.
-run = "./gradlew :src:spmDevBuild"
+run = "./gradlew :mdns:spmDevBuild"
 
 [tasks."spm:restore"]
 description = "Restore the committed /Package.swift after spm:dev rewrote it."
@@ -271,8 +271,8 @@ run = './gradlew publishToMavenLocal -Pversion="$(python3 scripts/changeset.py s
 description = "Write each module's llms.txt + llms-full.txt (its public API, from Dokka) to <module>/build/llms/ to preview them."
 # Every published jar and AAR carries this pair under
 # META-INF/<groupId>/<artifactId>/ — packed only by builds that publish
-# (template.publish), so check/test runs never pay for Dokka.
-run = "./gradlew :src:generateLlmsTxt :src-testing:generateLlmsTxt"
+# (mdns.publish), so check/test runs never pay for Dokka.
+run = "./gradlew :mdns:generateLlmsTxt :mdns-testing:generateLlmsTxt"
 
 [tasks."llms:check"]
 description = "publish:local, then verify every published jar and AAR carries llms.txt + llms-full.txt (CI's Apple leg runs this)."
@@ -331,16 +331,8 @@ run = "./gradlew versionCatalogUpdate"
 
 [tasks.ci]
 description = "Run the exact CI sequence locally: check + release XCFramework."
-run = "./gradlew :src:check :src-testing:check :src:assembleSrcKitXCFramework"
+run = "./gradlew :mdns:check :mdns-testing:check :mdns:assembleMdnsKitXCFramework"
 
 [tasks.clean]
 description = "Gradle clean."
 run = "./gradlew clean"
-
-# --- template rendering ----------------------------------------------------
-# This task (and scripts/init.sh) are REMOVED when the template is rendered.
-
-[tasks.init]
-description = "Render this template into a real project. Usage: mise run init <name> [--group g] [--org o] [--repo r] [--display-name 'Name']"
-# Raw args are forwarded so scripts/init.sh owns parsing + validation.
-run = "sh scripts/init.sh {{arg(name='args', var=true)}}"

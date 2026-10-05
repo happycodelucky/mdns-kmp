@@ -1,4 +1,4 @@
-# CLAUDE.md — __DISPLAY_NAME__ Project Guide
+# CLAUDE.md — mDNS Project Guide
 
 Kotlin Multiplatform library for iOS, macOS, Android, and JVM. This file is the
 contract a contributor (human or agent) reads first. Start here, then
@@ -9,14 +9,14 @@ contract a contributor (human or agent) reads first. Start here, then
 
 ## 1. Scope
 
-> **TODO (fill this in):** describe what __DISPLAY_NAME__ does — the problem it
+> **TODO (fill this in):** describe what mDNS does — the problem it
 > solves, what's *in* the shared library and what's deliberately *not*.
 
-- **Shared (in `:src`):** the library's business logic. Headless — no UI
+- **Shared (in `:mdns`):** the library's business logic. Headless — no UI
   dependencies. Each platform app consumes the library's `StateFlow`/`SharedFlow`
   or suspend API.
 - **Not shared:** UI. Platform apps under `apps/` have their own native UI.
-- **Modules:** `:src` (the library) and `:src-testing` (public test fakes +
+- **Modules:** `:mdns` (the library) and `:mdns-testing` (public test fakes +
   helpers for consumers, e.g. a `FakeX` and a `withX { … }` helper).
 
 ## 2. Decisions (load-bearing)
@@ -50,18 +50,18 @@ three must agree on the Kotlin/AGP/JDK/Gradle story.
   `jvmMain`. Code in `appleMain` must compile on **both** iOS and macOS (use
   Foundation); iOS-only code (UIKit) goes in `iosMain`. Don't hand-roll
   source-set wiring — any manual `dependsOn()` edge disables the template.
-- Module shape lives in the `template.kmp-library` convention plugin
+- Module shape lives in the `mdns.kmp-library` convention plugin
   (`gradle/plugins/`). Framework base name and namespace are DERIVED from the
-  module name (`src` → framework `SrcKit`, namespace `com.happycodelucky.src`).
+  module name (`src` → framework `SrcKit`, namespace `com.happycodelucky.mdns`).
   The framework / Swift module is always `<Name>Kit`, so it never shares a name
   with a public type (SKIE would rename the type in Swift — LESSONS D-002).
-  Adding a module = apply `template.kmp-library` + `template.publish`.
+  Adding a module = apply `mdns.kmp-library` + `mdns.publish`.
 - Keep the `expect`/`actual` seam tiny; push logic into `commonMain`.
 
 ## 5. Libraries — Kotlin-first
 
 kotlinx.* family (coroutines, atomicfu, io), **Kermit for logging** (an
-`implementation` dependency of each module that logs — `:src` by default — never
+`implementation` dependency of each module that logs — `:mdns` by default — never
 `api` and never injected by the convention plugin: a library mustn't force a
 logger onto its consumers' classpath),
 `kotlin.time` for `Duration`/`Instant`/`Clock` (NOT `java.time` in common —
@@ -69,7 +69,7 @@ logger onto its consumers' classpath),
 UUIDs (stable since 2.4.0 — no platform UUID types in common). For HTTP, prefer
 Ktor/Ktorfit. Testing: `kotlin.test` + Turbine + `kotlinx-coroutines-test` +
 Kotest (property tests). Library code uses **constructor injection only** — no
-Koin/service locator inside `:src`.
+Koin/service locator inside `:mdns`.
 
 **Finding a library.** Before writing platform glue or pulling a JVM-only / `expect`-`actual`-heavy
 dependency, look for an existing multiplatform one — in this order:
@@ -113,7 +113,7 @@ first. When nothing suitable exists, keep the `expect`/`actual` seam tiny (§4).
 ## 7. Swift interop
 
 SKIE mandatory (convention plugin configures it; `produceDistributableFramework()`
-in `:src`). `Flow`/`StateFlow` → `AsyncSequence`. Sealed types → exhaustive Swift
+in `:mdns`). `Flow`/`StateFlow` → `AsyncSequence`. Sealed types → exhaustive Swift
 enums. **`@Throws` on an `expect` must be replicated verbatim on every `actual`**,
 and a `@Throws` on a `suspend fun` must list `CancellationException`. Never
 `kotlin.Result<T>` at the boundary. Apple casing everywhere in prose, file names,
@@ -130,7 +130,7 @@ AAR's `minCompileSdk`, LESSONS B-001) — not our `compileSdk`.
 ## 8. Distribution
 
 Two channels, non-overlapping:
-- **Maven Central** (`template.publish` / vanniktech): Android AAR + jvm jar +
+- **Maven Central** (`mdns.publish` / vanniktech): Android AAR + jvm jar +
   KMP metadata + klibs. For Gradle/KMP consumers. `mise run publish:local`
   installs the next `X.Y.Z-SNAPSHOT` to `~/.m2` (never the released version,
   which would shadow Central's).
@@ -139,8 +139,8 @@ Two channels, non-overlapping:
   `META-INF/<groupId>/<artifactId>/`, generated from Dokka by any publishing
   build (LESSONS D-005). `mise run llms:generate` previews them; `mise run
   llms:check` verifies a local publish. The docs site serves its own pair.
-- **GitHub Releases** (KMMBridge in `src/build.gradle.kts`): the SKIE-enhanced
-  `__FRAMEWORK__.xcframework` for SPM consumers. Don't redeclare `XCFramework("__FRAMEWORK__")` —
+- **GitHub Releases** (KMMBridge in `mdns/build.gradle.kts`): the SKIE-enhanced
+  `MdnsKit.xcframework` for SPM consumers. Don't redeclare `XCFramework("MdnsKit")` —
   KMMBridge auto-creates it. The released `Package.swift` lives only on each
   `vX.Y.Z` tag; `main` keeps the local-dev form.
 
@@ -188,7 +188,7 @@ All shared logic gets `commonTest` coverage with `runTest` virtual time (never
 multiplatform arbs only — `Arb.stringPattern` is JVM-only and breaks the native
 test compile). Inject a test `Clock`/`TimeSource` reading the test scheduler so
 `now` and `delay` stay in lockstep. The done gate is the full
-`:src:check :src-testing:check` (`mise run check`) — which compiles *test*
+`:mdns:check :mdns-testing:check` (`mise run check`) — which compiles *test*
 sources for every target and runs detekt. A JVM-only run hides native-test-compile
 and detekt failures.
 
@@ -216,7 +216,7 @@ and detekt failures.
    different level is the author's call (say why in the body). Docs/CI/test-only
    PRs are out of release scope and need none (`mise run changeset:scope`);
    label an in-scope PR that still reaches no consumer `no-changeset`.
-8. Done when `mise run check` passes AND `:src:compileKotlinMacosArm64` /
+8. Done when `mise run check` passes AND `:mdns:compileKotlinMacosArm64` /
    `compileKotlinIosSimulatorArm64` / `compileAndroidMain` build clean (common-code
    bugs often only surface on Native — the JVM compile is not a sufficient gate).
    `check` never builds the sample apps — `mise run build:samples` does (CI's
