@@ -4,6 +4,7 @@ import app.cash.turbine.test
 import com.happycodelucky.mdns.DiscoveredService
 import com.happycodelucky.mdns.MdnsError
 import com.happycodelucky.mdns.ServiceChange
+import com.happycodelucky.mdns.ServiceTransport
 import com.happycodelucky.mdns.ServiceType
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
@@ -13,7 +14,7 @@ import kotlin.test.assertIs
 import kotlin.test.assertTrue
 
 class FakeMdnsBrowserTest {
-    private val airplay = ServiceType.parse("_airplay._tcp")
+    private val airplay = ServiceType("_airplay", ServiceTransport.Tcp)
     private val appleTv =
         DiscoveredService(airplay, "Home Theater", "Home-Theater.local.", 7000, listOf("192.168.4.31"), mapOf("pk" to "a"))
 

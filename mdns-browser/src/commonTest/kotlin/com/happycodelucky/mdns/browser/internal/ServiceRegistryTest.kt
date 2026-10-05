@@ -7,6 +7,7 @@ import com.happycodelucky.mdns.Availability
 import com.happycodelucky.mdns.DiscoveredService
 import com.happycodelucky.mdns.ServiceChange
 import com.happycodelucky.mdns.ServiceChange.Removed.Reason
+import com.happycodelucky.mdns.ServiceTransport
 import com.happycodelucky.mdns.ServiceType
 import com.happycodelucky.mdns.browser.MdnsBrowserOptions
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -26,7 +27,7 @@ import kotlin.time.Duration.Companion.seconds
 class ServiceRegistryTest {
     private val appleTv =
         DiscoveredService(
-            type = ServiceType.parse("_airplay._tcp"),
+            type = ServiceType("_airplay", ServiceTransport.Tcp),
             name = "Home Theater",
             hostname = "Home-Theater.local.",
             port = 7000,

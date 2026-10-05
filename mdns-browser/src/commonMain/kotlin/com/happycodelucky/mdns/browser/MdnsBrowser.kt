@@ -11,6 +11,7 @@ package com.happycodelucky.mdns.browser
 import com.happycodelucky.mdns.DiscoveredService
 import com.happycodelucky.mdns.MdnsError
 import com.happycodelucky.mdns.ServiceChange
+import com.happycodelucky.mdns.ServiceTransport
 import com.happycodelucky.mdns.ServiceType
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -25,7 +26,7 @@ import kotlin.time.Duration
  *
  * ```kotlin
  * val browser = MdnsBrowser()                       // platform factory
- * browser.browse(setOf(ServiceType.parse("_airplay._tcp")))
+ * browser.browse(setOf(ServiceType("_airplay", ServiceTransport.Tcp)))
  * browser.services.collect { byKey -> render(byKey.values) }
  * ```
  *

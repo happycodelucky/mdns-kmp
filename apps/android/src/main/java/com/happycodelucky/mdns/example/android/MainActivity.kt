@@ -29,10 +29,16 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.happycodelucky.mdns.browser.MdnsBrowser
+import com.happycodelucky.mdns.ServiceTransport
 import com.happycodelucky.mdns.ServiceType
 
 private val BROWSED_TYPES =
-    setOf("_airplay._tcp", "_companion-link._tcp", "_googlecast._tcp", "_androidtvremote2._tcp").map(ServiceType::parse).toSet()
+    setOf(
+        ServiceType("_airplay", ServiceTransport.Tcp),
+        ServiceType("_companion-link", ServiceTransport.Tcp),
+        ServiceType("_googlecast", ServiceTransport.Tcp),
+        ServiceType("_androidtvremote2", ServiceTransport.Tcp),
+    )
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {

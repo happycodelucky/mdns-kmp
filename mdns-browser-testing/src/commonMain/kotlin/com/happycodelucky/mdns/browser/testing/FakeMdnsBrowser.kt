@@ -10,6 +10,7 @@ package com.happycodelucky.mdns.browser.testing
 import com.happycodelucky.mdns.DiscoveredService
 import com.happycodelucky.mdns.MdnsError
 import com.happycodelucky.mdns.ServiceChange
+import com.happycodelucky.mdns.ServiceTransport
 import com.happycodelucky.mdns.ServiceType
 import com.happycodelucky.mdns.browser.MdnsBrowser
 import kotlinx.atomicfu.locks.SynchronizedObject
@@ -28,7 +29,7 @@ import kotlin.time.Duration
  * val mdns = FakeMdnsBrowser()
  * val scanner = MyScanner(mdns)
  * scanner.start()
- * assertEquals(setOf(ServiceType.parse("_airplay._tcp")), mdns.browsedTypes.value)
+ * assertEquals(setOf(ServiceType("_airplay", ServiceTransport.Tcp)), mdns.browsedTypes.value)
  * mdns.found(appleTv)
  * ```
  *

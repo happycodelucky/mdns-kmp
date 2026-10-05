@@ -11,7 +11,11 @@ Replaces the template's placeholder `Greeter` with the library's first real API,
   `close()`; `services` (a `StateFlow` of resolved services), `changes`
   (`Found` / `Updated` / `Removed`), and `errors`. Create one with
   `MdnsBrowser()` / `Mdns.createBrowser()`; on Android also `MdnsBrowser(context)`.
-- **`ServiceType`**, **`DiscoveredService`** (name, hostname, port, addresses,
+- **`ServiceType`** — built from its parts, `ServiceType("_airplay", ServiceTransport.Tcp)`
+  or `ServiceType("_airplay", "_tcp")`; `ServiceType.parse("_airplay._tcp")` for
+  single strings. **`ServiceTransport`** is `Tcp`, `Udp`, or `Custom(label)`
+  (custom transports browse on the JVM only).
+- **`DiscoveredService`** (name, hostname, port, addresses,
   TXT), **`ServiceChange`**, **`MdnsError`**.
 - **Availability:** each service carries `Available` / `Stale` /
   `Unavailable`. An ambiguous loss (expired records, a platform "lost") gets a

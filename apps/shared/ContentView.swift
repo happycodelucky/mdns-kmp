@@ -17,7 +17,12 @@ struct ContentView: View {
     @State private var services: [DiscoveredService] = []
     @State private var error: String?
 
-    private static let types = ["_airplay._tcp", "_companion-link._tcp", "_googlecast._tcp", "_hap._tcp"]
+    private static let types: Set<ServiceType> = [
+        ServiceType(name: "_airplay", transport: ServiceTransport.Tcp.shared),
+        ServiceType(name: "_companion-link", transport: ServiceTransport.Tcp.shared),
+        ServiceType(name: "_googlecast", transport: ServiceTransport.Tcp.shared),
+        ServiceType(name: "_hap", transport: ServiceTransport.Tcp.shared),
+    ]
 
     var body: some View {
         NavigationStack {
@@ -53,8 +58,7 @@ struct ContentView: View {
                 minimumAvailability: .stale, graceSeconds: 60, retentionSeconds: 1800)
             let browser = try Mdns.shared.createBrowser(bindInterface: nil, options: options)
             defer { browser.close() }
-            let types = Set(Self.types.map { ServiceType.companion.parse(value: $0) })
-            try await browser.browse(types: types, timeout: nil)
+            try await browser.browse(types: Self.types, timeout: nil)
             for await snapshot in browser.services {
                 services = snapshot.values.sorted { $0.name < $1.name }
             }

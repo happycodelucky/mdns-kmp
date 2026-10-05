@@ -114,15 +114,42 @@ public final class com/happycodelucky/mdns/ServiceChange$Updated : com/happycode
 	public fun toString ()Ljava/lang/String;
 }
 
+public abstract class com/happycodelucky/mdns/ServiceTransport {
+	public static final field Companion Lcom/happycodelucky/mdns/ServiceTransport$Companion;
+	public synthetic fun <init> (Ljava/lang/String;Lkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun equals (Ljava/lang/Object;)Z
+	public final fun getLabel ()Ljava/lang/String;
+	public final fun hashCode ()I
+	public final fun toString ()Ljava/lang/String;
+}
+
+public final class com/happycodelucky/mdns/ServiceTransport$Companion {
+	public final fun of (Ljava/lang/String;)Lcom/happycodelucky/mdns/ServiceTransport;
+}
+
+public final class com/happycodelucky/mdns/ServiceTransport$Custom : com/happycodelucky/mdns/ServiceTransport {
+	public fun <init> (Ljava/lang/String;)V
+}
+
+public final class com/happycodelucky/mdns/ServiceTransport$Tcp : com/happycodelucky/mdns/ServiceTransport {
+	public static final field INSTANCE Lcom/happycodelucky/mdns/ServiceTransport$Tcp;
+}
+
+public final class com/happycodelucky/mdns/ServiceTransport$Udp : com/happycodelucky/mdns/ServiceTransport {
+	public static final field INSTANCE Lcom/happycodelucky/mdns/ServiceTransport$Udp;
+}
+
 public final class com/happycodelucky/mdns/ServiceType {
 	public static final field Companion Lcom/happycodelucky/mdns/ServiceType$Companion;
 	public static final field LOCAL_DOMAIN Ljava/lang/String;
-	public fun <init> (Ljava/lang/String;Lcom/happycodelucky/mdns/ServiceType$Transport;)V
-	public synthetic fun <init> (Ljava/lang/String;Lcom/happycodelucky/mdns/ServiceType$Transport;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public fun <init> (Ljava/lang/String;Lcom/happycodelucky/mdns/ServiceTransport;)V
+	public synthetic fun <init> (Ljava/lang/String;Lcom/happycodelucky/mdns/ServiceTransport;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public fun <init> (Ljava/lang/String;Ljava/lang/String;)V
 	public fun equals (Ljava/lang/Object;)Z
+	public final fun getLabel ()Ljava/lang/String;
 	public final fun getName ()Ljava/lang/String;
 	public final fun getQualifiedName ()Ljava/lang/String;
-	public final fun getTransport ()Lcom/happycodelucky/mdns/ServiceType$Transport;
+	public final fun getTransport ()Lcom/happycodelucky/mdns/ServiceTransport;
 	public fun hashCode ()I
 	public fun toString ()Ljava/lang/String;
 }
@@ -130,15 +157,6 @@ public final class com/happycodelucky/mdns/ServiceType {
 public final class com/happycodelucky/mdns/ServiceType$Companion {
 	public final fun parse (Ljava/lang/String;)Lcom/happycodelucky/mdns/ServiceType;
 	public final fun parseOrNull (Ljava/lang/String;)Lcom/happycodelucky/mdns/ServiceType;
-}
-
-public final class com/happycodelucky/mdns/ServiceType$Transport : java/lang/Enum {
-	public static final field Tcp Lcom/happycodelucky/mdns/ServiceType$Transport;
-	public static final field Udp Lcom/happycodelucky/mdns/ServiceType$Transport;
-	public static fun getEntries ()Lkotlin/enums/EnumEntries;
-	public final fun getLabel ()Ljava/lang/String;
-	public static fun valueOf (Ljava/lang/String;)Lcom/happycodelucky/mdns/ServiceType$Transport;
-	public static fun values ()[Lcom/happycodelucky/mdns/ServiceType$Transport;
 }
 
 public final class com/happycodelucky/mdns/browser/Mdns {

@@ -2,6 +2,7 @@
 
 package com.happycodelucky.mdns.browser
 
+import com.happycodelucky.mdns.ServiceTransport
 import com.happycodelucky.mdns.ServiceType
 import kotlinx.cinterop.ExperimentalForeignApi
 import kotlinx.cinterop.toKString
@@ -27,7 +28,7 @@ class DnsSdLiveTest {
         if (!enabled) return
         runBlocking {
             MdnsBrowser().use { browser ->
-                browser.browse(setOf(ServiceType.parse("_airplay._tcp")))
+                browser.browse(setOf(ServiceType("_airplay", ServiceTransport.Tcp)))
                 assertNotNull(withTimeoutOrNull(10.seconds) { browser.services.first { it.isNotEmpty() } })
                 // Give the rest of the LAN a moment, then check every resolved service.
                 delay(4.seconds)

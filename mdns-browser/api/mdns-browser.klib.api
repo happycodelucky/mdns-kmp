@@ -158,31 +158,21 @@ final class com.happycodelucky.mdns/DiscoveredService { // com.happycodelucky.md
 }
 
 final class com.happycodelucky.mdns/ServiceType { // com.happycodelucky.mdns/ServiceType|null[0]
-    constructor <init>(kotlin/String, com.happycodelucky.mdns/ServiceType.Transport = ...) // com.happycodelucky.mdns/ServiceType.<init>|<init>(kotlin.String;com.happycodelucky.mdns.ServiceType.Transport){}[0]
+    constructor <init>(kotlin/String, com.happycodelucky.mdns/ServiceTransport = ...) // com.happycodelucky.mdns/ServiceType.<init>|<init>(kotlin.String;com.happycodelucky.mdns.ServiceTransport){}[0]
+    constructor <init>(kotlin/String, kotlin/String) // com.happycodelucky.mdns/ServiceType.<init>|<init>(kotlin.String;kotlin.String){}[0]
 
+    final val label // com.happycodelucky.mdns/ServiceType.label|{}label[0]
+        final fun <get-label>(): kotlin/String // com.happycodelucky.mdns/ServiceType.label.<get-label>|<get-label>(){}[0]
     final val name // com.happycodelucky.mdns/ServiceType.name|{}name[0]
         final fun <get-name>(): kotlin/String // com.happycodelucky.mdns/ServiceType.name.<get-name>|<get-name>(){}[0]
     final val qualifiedName // com.happycodelucky.mdns/ServiceType.qualifiedName|{}qualifiedName[0]
         final fun <get-qualifiedName>(): kotlin/String // com.happycodelucky.mdns/ServiceType.qualifiedName.<get-qualifiedName>|<get-qualifiedName>(){}[0]
     final val transport // com.happycodelucky.mdns/ServiceType.transport|{}transport[0]
-        final fun <get-transport>(): com.happycodelucky.mdns/ServiceType.Transport // com.happycodelucky.mdns/ServiceType.transport.<get-transport>|<get-transport>(){}[0]
+        final fun <get-transport>(): com.happycodelucky.mdns/ServiceTransport // com.happycodelucky.mdns/ServiceType.transport.<get-transport>|<get-transport>(){}[0]
 
     final fun equals(kotlin/Any?): kotlin/Boolean // com.happycodelucky.mdns/ServiceType.equals|equals(kotlin.Any?){}[0]
     final fun hashCode(): kotlin/Int // com.happycodelucky.mdns/ServiceType.hashCode|hashCode(){}[0]
     final fun toString(): kotlin/String // com.happycodelucky.mdns/ServiceType.toString|toString(){}[0]
-
-    final enum class Transport : kotlin/Enum<com.happycodelucky.mdns/ServiceType.Transport> { // com.happycodelucky.mdns/ServiceType.Transport|null[0]
-        enum entry Tcp // com.happycodelucky.mdns/ServiceType.Transport.Tcp|null[0]
-        enum entry Udp // com.happycodelucky.mdns/ServiceType.Transport.Udp|null[0]
-
-        final val entries // com.happycodelucky.mdns/ServiceType.Transport.entries|#static{}entries[0]
-            final fun <get-entries>(): kotlin.enums/EnumEntries<com.happycodelucky.mdns/ServiceType.Transport> // com.happycodelucky.mdns/ServiceType.Transport.entries.<get-entries>|<get-entries>#static(){}[0]
-        final val label // com.happycodelucky.mdns/ServiceType.Transport.label|{}label[0]
-            final fun <get-label>(): kotlin/String // com.happycodelucky.mdns/ServiceType.Transport.label.<get-label>|<get-label>(){}[0]
-
-        final fun valueOf(kotlin/String): com.happycodelucky.mdns/ServiceType.Transport // com.happycodelucky.mdns/ServiceType.Transport.valueOf|valueOf#static(kotlin.String){}[0]
-        final fun values(): kotlin/Array<com.happycodelucky.mdns/ServiceType.Transport> // com.happycodelucky.mdns/ServiceType.Transport.values|values#static(){}[0]
-    }
 
     final object Companion { // com.happycodelucky.mdns/ServiceType.Companion|null[0]
         final const val LOCAL_DOMAIN // com.happycodelucky.mdns/ServiceType.Companion.LOCAL_DOMAIN|{}LOCAL_DOMAIN[0]
@@ -223,6 +213,27 @@ sealed class com.happycodelucky.mdns/MdnsError : kotlin/Exception { // com.happy
         final val details // com.happycodelucky.mdns/MdnsError.TransportFailed.details|{}details[0]
             final fun <get-details>(): kotlin/String // com.happycodelucky.mdns/MdnsError.TransportFailed.details.<get-details>|<get-details>(){}[0]
     }
+}
+
+sealed class com.happycodelucky.mdns/ServiceTransport { // com.happycodelucky.mdns/ServiceTransport|null[0]
+    final val label // com.happycodelucky.mdns/ServiceTransport.label|{}label[0]
+        final fun <get-label>(): kotlin/String // com.happycodelucky.mdns/ServiceTransport.label.<get-label>|<get-label>(){}[0]
+
+    final fun equals(kotlin/Any?): kotlin/Boolean // com.happycodelucky.mdns/ServiceTransport.equals|equals(kotlin.Any?){}[0]
+    final fun hashCode(): kotlin/Int // com.happycodelucky.mdns/ServiceTransport.hashCode|hashCode(){}[0]
+    final fun toString(): kotlin/String // com.happycodelucky.mdns/ServiceTransport.toString|toString(){}[0]
+
+    final class Custom : com.happycodelucky.mdns/ServiceTransport { // com.happycodelucky.mdns/ServiceTransport.Custom|null[0]
+        constructor <init>(kotlin/String) // com.happycodelucky.mdns/ServiceTransport.Custom.<init>|<init>(kotlin.String){}[0]
+    }
+
+    final object Companion { // com.happycodelucky.mdns/ServiceTransport.Companion|null[0]
+        final fun of(kotlin/String): com.happycodelucky.mdns/ServiceTransport // com.happycodelucky.mdns/ServiceTransport.Companion.of|of(kotlin.String){}[0]
+    }
+
+    final object Tcp : com.happycodelucky.mdns/ServiceTransport // com.happycodelucky.mdns/ServiceTransport.Tcp|null[0]
+
+    final object Udp : com.happycodelucky.mdns/ServiceTransport // com.happycodelucky.mdns/ServiceTransport.Udp|null[0]
 }
 
 final object com.happycodelucky.mdns.browser/Mdns { // com.happycodelucky.mdns.browser/Mdns|null[0]

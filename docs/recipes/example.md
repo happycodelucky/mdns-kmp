@@ -9,8 +9,8 @@ same instance name, and its Companion TXT record carries the model (`rpMd`).
 Browse both and join them by name:
 
 ```kotlin
-val airplay = ServiceType.parse("_airplay._tcp")
-val companion = ServiceType.parse("_companion-link._tcp")
+val airplay = ServiceType("_airplay", ServiceTransport.Tcp)
+val companion = ServiceType("_companion-link", ServiceTransport.Tcp)
 
 browser.browse(setOf(airplay, companion), timeout = 10.seconds)
 browser.services

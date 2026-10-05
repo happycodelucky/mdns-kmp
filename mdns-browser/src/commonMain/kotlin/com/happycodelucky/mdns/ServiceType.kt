@@ -6,27 +6,49 @@
  * and so every backend formats the type the same way (`dns_sd` and `NsdManager`
  * want `_airplay._tcp`; the wire needs `_airplay._tcp.local.`).
  */
+@file:OptIn(ExperimentalObjCName::class)
+
 package com.happycodelucky.mdns
 
+import kotlin.experimental.ExperimentalObjCName
+import kotlin.native.ObjCName
+
 /**
- * A DNS-SD service type: an application protocol name plus its transport, e.g.
- * `_airplay._tcp` or `_googlecast._tcp`.
+ * A DNS-SD service type: a service name plus the transport it runs over.
  *
  * ```kotlin
- * val airplay = ServiceType.parse("_airplay._tcp")
- * val cast = ServiceType("googlecast")              // _googlecast._tcp
+ * ServiceType("_airplay", ServiceTransport.Tcp)
+ * ServiceType("_airplay", "_tcp")
+ * ServiceType("airplay")                       // leading "_" optional; transport defaults to Tcp
+ * ServiceType.parse("_airplay._tcp")           // for types that arrive as one string
  * ```
  *
- * Service names are case-insensitive on the wire (RFC 6763 §7.2), so two types
- * that differ only in case are equal.
+ * Service names compare case-insensitively (RFC 6763 §7.2), so two types that
+ * differ only in case are equal.
+ *
+ * @param name the service name, with or without its leading underscore.
+ * @param transport the transport label; [ServiceTransport.Tcp] unless the service
+ *   runs over UDP.
  */
 public class ServiceType(
     name: String,
     /** The transport the service runs over. */
-    public val transport: Transport = Transport.Tcp,
+    public val transport: ServiceTransport = ServiceTransport.Tcp,
 ) {
-    /** The application protocol name without its leading underscore, e.g. `airplay`. */
+    /**
+     * Build a type from its two labels as written, e.g. `ServiceType("_airplay", "_tcp")`.
+     * From Swift this is `ServiceType(name:transportLabel:)`.
+     */
+    public constructor(
+        name: String,
+        @ObjCName("transportLabel") transport: String,
+    ) : this(name, ServiceTransport.of(transport))
+
+    /** The service name without its leading underscore, e.g. `airplay` (the RFC 6335 name). */
     public val name: String = name.removePrefix("_")
+
+    /** The service name's wire label, e.g. `_airplay`. */
+    public val label: String get() = "_$name"
 
     init {
         require(this.name.isNotEmpty() && this.name.length <= MAX_SERVICE_NAME_LENGTH) {
@@ -38,7 +60,7 @@ public class ServiceType(
     }
 
     /** The browse form every platform API accepts, e.g. `_airplay._tcp`. */
-    override fun toString(): String = "_$name.${transport.label}"
+    override fun toString(): String = "$label.${transport.label}"
 
     /** The fully qualified wire name in the `local.` domain, e.g. `_airplay._tcp.local.` */
     public val qualifiedName: String get() = "$this.$LOCAL_DOMAIN"
@@ -48,18 +70,6 @@ public class ServiceType(
 
     override fun hashCode(): Int = 31 * name.lowercase().hashCode() + transport.hashCode()
 
-    /** The transport protocol label of a service type. */
-    public enum class Transport(
-        /** The wire label, e.g. `_tcp`. */
-        public val label: String,
-    ) {
-        /** `_tcp` — every service that isn't UDP-based. */
-        Tcp("_tcp"),
-
-        /** `_udp` — services whose protocol runs over UDP. */
-        Udp("_udp"),
-    }
-
     public companion object {
         /** The link-local multicast DNS domain. The only domain this library browses. */
         public const val LOCAL_DOMAIN: String = "local."
@@ -68,8 +78,9 @@ public class ServiceType(
         private const val MAX_SERVICE_NAME_LENGTH = 15
 
         /**
-         * Parse a service type written as `_name._tcp` or `_name._udp`. A trailing
-         * `.local.` / `.local` / `.` is accepted and ignored.
+         * Parse a service type written as one string, `_name._transport`. A trailing
+         * `.local.` / `.local` / `.` is accepted and ignored. Prefer the constructor
+         * when you have the parts.
          *
          * @throws IllegalArgumentException if [value] isn't a valid service type.
          */
@@ -83,11 +94,8 @@ public class ServiceType(
                     .removeSuffix(".")
                     .let { if (it.endsWith(".local", ignoreCase = true)) it.dropLast(".local".length) else it }
             val labels = trimmed.split('.')
-            val transport =
-                labels
-                    .takeIf { it.size == 2 && it[0].startsWith("_") }
-                    ?.let { Transport.entries.firstOrNull { t -> t.label.equals(labels[1], ignoreCase = true) } }
-            return transport?.let { runCatching { ServiceType(labels[0], it) }.getOrNull() }
+            val wellFormed = labels.size == 2 && labels.all { it.startsWith("_") }
+            return if (wellFormed) runCatching { ServiceType(labels[0], ServiceTransport.of(labels[1])) }.getOrNull() else null
         }
     }
 }

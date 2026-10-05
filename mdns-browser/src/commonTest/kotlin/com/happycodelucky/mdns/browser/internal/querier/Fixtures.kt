@@ -1,5 +1,6 @@
 package com.happycodelucky.mdns.browser.internal.querier
 
+import com.happycodelucky.mdns.ServiceTransport
 import com.happycodelucky.mdns.ServiceType
 import com.happycodelucky.mdns.internal.dns.DnsMessage
 import com.happycodelucky.mdns.internal.dns.DnsName
@@ -12,7 +13,7 @@ import kotlinx.coroutines.flow.MutableSharedFlow
 
 /** An Apple TV named "Home Theater" advertising `_airplay._tcp`, as real devices do. */
 internal object HomeTheater {
-    val type = ServiceType.parse("_airplay._tcp")
+    val type = ServiceType("_airplay", ServiceTransport.Tcp)
     val typeName = DnsName.of(type.qualifiedName)
     val instance = typeName.child("Home Theater")
     val host = DnsName.of("Home-Theater.local.")

@@ -43,6 +43,7 @@ resolved services, so a UI just collects it:
 
 ```kotlin
 import com.happycodelucky.mdns.Availability
+import com.happycodelucky.mdns.ServiceTransport
 import com.happycodelucky.mdns.ServiceType
 import com.happycodelucky.mdns.browser.MdnsBrowser
 import com.happycodelucky.mdns.browser.MdnsBrowserOptions
@@ -54,8 +55,8 @@ val browser =
 
 browser.browse(
     setOf(
-        ServiceType.parse("_airplay._tcp"),
-        ServiceType.parse("_googlecast._tcp"),
+        ServiceType("_airplay", ServiceTransport.Tcp),
+        ServiceType("_googlecast", ServiceTransport.Tcp),
     ),
 )
 
@@ -93,7 +94,7 @@ Swift (via SKIE):
 ```swift
 let browser = try Mdns.shared.createBrowser(bindInterface: nil)
 defer { browser.close() }
-try await browser.browse(types: [ServiceType.companion.parse(value: "_airplay._tcp")], timeout: nil)
+try await browser.browse(types: [ServiceType(name: "_airplay", transport: ServiceTransport.Tcp.shared)], timeout: nil)
 for await services in browser.services {
     for service in services.values.sorted(by: { $0.name < $1.name }) {
         print("\(service.name) \(service.preferredAddress):\(service.port) \(service.availability)")

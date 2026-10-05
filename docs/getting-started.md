@@ -8,12 +8,13 @@ Create a browser, browse one or more service types, and read the registry:
 
 ```kotlin
 import com.happycodelucky.mdns.browser.MdnsBrowser
+import com.happycodelucky.mdns.ServiceTransport
 import com.happycodelucky.mdns.ServiceType
 import kotlin.time.Duration.Companion.seconds
 
 suspend fun main() {
     MdnsBrowser().use { browser ->
-        browser.browse(setOf(ServiceType.parse("_airplay._tcp")), timeout = 10.seconds)
+        browser.browse(setOf(ServiceType("_airplay", ServiceTransport.Tcp)), timeout = 10.seconds)
         browser.services.collect { services ->
             services.values.forEach { println("${it.name} ${it.preferredAddress}:${it.port} ${it.txt}") }
         }
