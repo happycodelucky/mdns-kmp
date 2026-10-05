@@ -142,16 +142,19 @@ internal class QuerierMdnsBrowser(
 
     override suspend fun stopBrowse() {
         timeoutJob?.cancel()
-        if (socket != null) command { Event.SetTypes(emptySet(), it) }
+        // Stopping a closed browser is a no-op: it has already stopped.
+        if (socket != null && job.isActive) command { Event.SetTypes(emptySet(), it) }
     }
 
     override suspend fun clearServices() {
-        if (socket != null) command { Event.Clear(it) } else registry.clear(ServiceChange.Removed.Reason.Cleared)
+        if (socket != null && job.isActive) command { Event.Clear(it) } else registry.clear(ServiceChange.Removed.Reason.Cleared)
     }
 
     override fun close() {
+        // Cancel only. Closing [events] as well raced the loop: caught between
+        // suspension points, its next receive() threw ClosedReceiveChannelException
+        // (an uncaught crash) instead of observing the cancellation.
         job.cancel()
-        events.close()
         socket?.close()
     }
 
@@ -174,6 +177,7 @@ internal class QuerierMdnsBrowser(
     /** Open the socket and start the loop on the first browse. Throws the socket's [MdnsError]. */
     private suspend fun startIfNeeded() {
         startLock.withLock {
+            check(job.isActive) { "MdnsBrowser is closed" }
             if (socket != null) return
             val opened = socketFactory()
             socket = opened
@@ -182,10 +186,22 @@ internal class QuerierMdnsBrowser(
         }
     }
 
+    /**
+     * Hand an API call to the loop and wait for it. Releases the caller if the
+     * browser is closed meanwhile (the loop would never complete [done]).
+     *
+     * @throws IllegalStateException if the browser is already closed.
+     */
     private suspend fun command(build: (CompletableDeferred<Unit>) -> Event) {
+        check(job.isActive) { "MdnsBrowser is closed" }
         val done = CompletableDeferred<Unit>()
-        events.send(build(done))
-        done.await()
+        val release = job.invokeOnCompletion { done.complete(Unit) }
+        try {
+            events.send(build(done))
+            done.await()
+        } finally {
+            release.dispose()
+        }
     }
 
     private suspend fun runLoop(socket: MdnsSocket) {
