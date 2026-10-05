@@ -1,4 +1,4 @@
-# __DISPLAY_NAME__
+# mDNS
 
 ![iOS 18+](https://img.shields.io/badge/iOS-18%2B-blue.svg?style=for-the-badge&logo=apple)
 ![macOS 15+](https://img.shields.io/badge/macOS-15%2B-blue.svg?style=for-the-badge&logo=apple)
@@ -7,29 +7,150 @@
 ![Kotlin 2.4](https://img.shields.io/badge/Kotlin-2.4-7F52FF.svg?style=for-the-badge&logo=kotlin&logoColor=white)
 ![License: Apache 2.0](https://img.shields.io/badge/License-Apache_2.0-blue.svg?style=for-the-badge)
 
-> **TODO:** one-paragraph description of what __DISPLAY_NAME__ does, behind one
-> Kotlin Multiplatform API for iOS, macOS, Android, and the JVM.
+A Kotlin Multiplatform **mDNS / DNS-SD service browser** for iOS, macOS,
+Android, and the JVM. Browse for `_airplay._tcp`, `_googlecast._tcp`, or any
+other DNS-SD type and get a live registry of *resolved* services — name, host,
+port, addresses, and TXT record — as a `StateFlow`, with the deltas as a change
+stream.
 
-UI is out of scope — __DISPLAY_NAME__ is the headless `:src` KMP module
-(see [`CLAUDE.md`](CLAUDE.md) §1). Each platform app consumes it natively; see
-[`apps/`](apps/) for samples on every platform.
+Browse only: mDNS never advertises services.
+
+| Platform | Backend | Why |
+|---|---|---|
+| iOS, macOS | `dns_sd` → system **mDNSResponder** | The OS's own continuously-querying mDNS stack. No multicast entitlement. |
+| Android | **`NsdManager`** (the platform mDNS service) | No multicast lock; works on the emulator. Live updates on Android 14+. |
+| JVM | Built-in **RFC 6762 querier** | Keeps querying with backoff for as long as the browse runs, so a device that slept through the first queries is still found — unlike jmDNS's single burst. |
+
+UI is out of scope — mDNS is the headless `:mdns-browser` KMP module
+(see [`CLAUDE.md`](CLAUDE.md) §1). See [`apps/`](apps/) for samples on every
+platform.
 
 ## Modules
 
 | Module | Coordinate | What it is |
 |--------|-----------|-----------|
-| `:src` | `com.happycodelucky.__PROJECT_NAME__:__PROJECT_NAME__` | The library. |
-| `:src-testing` | `com.happycodelucky.__PROJECT_NAME__:__PROJECT_NAME__-testing` | Public test fakes + helpers for consumers. |
+| `:mdns-browser` | `com.happycodelucky.mdns:mdns-browser` | The service browser (`MdnsBrowser`). |
+| `:mdns-browser-testing` | `com.happycodelucky.mdns:mdns-browser-testing` | `FakeMdnsBrowser` for consumer tests. |
+
+Modules are split by use, so an app depends only on what it does: a responder
+(advertising) module may follow. Swift consumers always import one `MdnsKit`
+framework, whichever modules it carries.
 
 ## Quick example
 
-```kotlin
-import com.happycodelucky.src.Greeter
+Browse, then render the live list — `services` always holds the current set of
+resolved services, so a UI just collects it:
 
-println(Greeter().greet())   // "Hello from <platform>"
+```kotlin
+import com.happycodelucky.mdns.Availability
+import com.happycodelucky.mdns.ServiceTransport
+import com.happycodelucky.mdns.ServiceType
+import com.happycodelucky.mdns.browser.MdnsBrowser
+import com.happycodelucky.mdns.browser.MdnsBrowserOptions
+
+val browser =
+    MdnsBrowser(   // Android: MdnsBrowser(context), or rely on MdnsInitializer
+        options = MdnsBrowserOptions(minimumAvailability = Availability.Stale),
+    )
+
+browser.browse(
+    setOf(
+        ServiceType("_airplay", ServiceTransport.Tcp),
+        ServiceType("_googlecast", ServiceTransport.Tcp),
+    ),
+)
+
+browser.services.collect { services ->
+    services.values
+        .sortedBy { it.name }
+        .forEach { service ->
+            val badge = if (service.availability == Availability.Stale) " (may be offline)" else ""
+            println("${service.name}$badge — ${service.type} at ${service.preferredAddress}:${service.port}")
+        }
+}
 ```
 
-Replace the placeholder `Greeter` with your real API.
+```text
+Game Room — _airplay._tcp at 192.168.0.234:7000
+Living Room TV (may be offline) — _googlecast._tcp at 192.168.0.40:8009
+```
+
+Prefer deltas? `changes` streams the same list as events:
+
+```kotlin
+browser.changes.collect { change ->
+    when (change) {
+        is ServiceChange.Found -> println("+ ${change.service.name}")
+        is ServiceChange.Updated -> println("~ ${change.service.name} (${change.service.availability})")
+        is ServiceChange.Removed -> println("- ${change.service.name} (${change.reason})")
+    }
+}
+```
+
+Call `browser.close()` when done; `stopBrowse()` stops querying but keeps the list.
+
+Swift (via SKIE):
+
+```swift
+let browser = try Mdns.shared.createBrowser(bindInterface: nil)
+defer { browser.close() }
+try await browser.browse(types: [ServiceType(name: "_airplay", transport: ServiceTransport.Tcp.shared)], timeout: nil)
+for await services in browser.services {
+    for service in services.values.sorted(by: { $0.name < $1.name }) {
+        print("\(service.name) \(service.preferredAddress):\(service.port) \(service.availability)")
+    }
+}
+```
+
+### Services that come and go
+
+mDNS services flap: a device dozing in Wi-Fi power save misses a refresh, a TTL
+lapses between announcements, a platform reports "lost" and then "found" again.
+The browser tracks each service's `availability` so you don't have to debounce:
+
+| Availability | Meaning |
+|---|---|
+| `Available` | Resolved and recently confirmed. |
+| `Stale` | Lost for an ambiguous reason (records expired, platform reported it lost) and within the `grace` period — it may come back, and if it does that's an `Updated`, not a new `Found`. |
+| `Unavailable` | Known gone: it sent an mDNS goodbye, or stayed stale for the whole grace period. Remembered for `retention`, then `Removed(Retired)`. |
+
+`services` and `changes` list only services at or above the browser's
+`minimumAvailability`:
+
+```kotlin
+// A stable device list: keep services through short gaps, badge them while stale.
+val browser = MdnsBrowser(options = MdnsBrowserOptions(minimumAvailability = Availability.Stale))
+```
+
+Defaults: minimum `Available`, grace 60 s, retention 30 min (`null` = until
+cleared).
+
+### Only other devices
+
+A Mac advertises its own AirPlay receiver, and an app may advertise itself; set
+`excludeThisDevice = true` to leave out every service hosted on this device. A
+service counts as this device's when any of its addresses belongs to one of this
+device's network interfaces.
+
+```kotlin
+val browser = MdnsBrowser(options = MdnsBrowserOptions(excludeThisDevice = true))
+```
+ Only the JVM can tell a goodbye from an expiry; dns_sd and NsdManager
+report one "removed", so on Apple and Android every loss starts the grace period.
+From Swift, build options with `MdnsBrowserOptions.companion.withSeconds(…)`.
+
+### Platform setup
+
+- **iOS / macOS:** list every browsed type under `NSBonjourServices` in the app's
+  `Info.plist` and add `NSLocalNetworkUsageDescription`; a denied Local Network
+  prompt surfaces as `MdnsError.PermissionDenied` on `browser.errors`.
+- **Android:** nothing — the library manifest contributes `INTERNET` and
+  registers `MdnsInitializer`.
+- **JVM:** the process binds UDP 5353 shared with the OS responder; a
+  multi-homed host browses on every up IPv4 interface (or pass
+  `bindInterface = "en0"`).
+
+Try it on your LAN: `./gradlew :jvm-cli:run --args="_airplay._tcp --timeout 10"`.
 
 ## Install
 
@@ -39,10 +160,10 @@ Replace the placeholder `Greeter` with your real API.
 ```kotlin
 // gradle/libs.versions.toml
 [libraries]
-__PROJECT_NAME__ = { module = "com.happycodelucky.__PROJECT_NAME__:__PROJECT_NAME__", version = "0.0.0" }
+mdns-browser = { module = "com.happycodelucky.mdns:mdns-browser", version = "0.0.0" }
 
 // build.gradle.kts (commonMain)
-implementation(libs.__PROJECT_NAME__)
+implementation(libs.mdns.browser)
 ```
 <!-- x-release-version-end -->
 
@@ -54,7 +175,7 @@ XCFramework ships as a GitHub Release asset (see
 
 <!-- x-release-version-start -->
 ```swift
-.package(url: "https://github.com/happycodelucky/__REPO__.git", from: "0.0.0")
+.package(url: "https://github.com/happycodelucky/mdns-kmp.git", from: "0.0.0")
 ```
 <!-- x-release-version-end -->
 
@@ -68,7 +189,6 @@ mise trust && mise install
 
 mise run check         # ktlint + detekt + every test target — the done gate
 mise run test:jvm      # fast inner loop
-mise run build:src     # assemble the library
 mise run open:macos    # build XCFramework + xcodegen + open Xcode (or open:ios / open:android)
 mise tasks             # full task list
 ```

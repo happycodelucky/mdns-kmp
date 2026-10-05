@@ -1,5 +1,5 @@
 # =============================================================================
-# __PROJECT_NAME__ — single source of truth for dependency versions (CLAUDE.md §3).
+# mdns — single source of truth for dependency versions (CLAUDE.md §3).
 #
 # IMPORTANT: before bumping any version, web-search the latest stable. Versions
 # in training data go stale fast. Stable only on `main` (no EAP / RC / Beta).
@@ -108,6 +108,11 @@ kotlinx-atomicfu = "0.33.0"
 # module that logs (CLAUDE.md §5). Not injected by the convention plugin.
 kermit = "2.2.0"
 
+# --- Android startup --------------------------------------------------------
+# androidx.startup — hosts MdnsInitializer, which captures the application
+# Context before Application.onCreate so `MdnsBrowser()` needs no Context.
+androidx-startup = "1.2.0"
+
 # --- Sample-app deps (apps/android only — iOS/macOS consume via SPM) ---------
 androidx-activity-compose = "1.13.0"
 androidx-lifecycle-runtime-compose = "2.11.0"
@@ -135,6 +140,9 @@ kotlinx-coroutines-core = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-c
 kotlinx-coroutines-android = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-android", version.ref = "kotlinx-coroutines" }
 kotlinx-coroutines-test = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-test", version.ref = "kotlinx-coroutines" }
 kotlinx-atomicfu = { module = "org.jetbrains.kotlinx:atomicfu", version.ref = "kotlinx-atomicfu" }
+
+# --- Android startup --------------------------------------------------------
+androidx-startup-runtime = { module = "androidx.startup:startup-runtime", version.ref = "androidx-startup" }
 
 # --- Logging ----------------------------------------------------------------
 kermit = { module = "co.touchlab:kermit", version.ref = "kermit" }
@@ -173,7 +181,7 @@ kotest-property = { module = "io.kotest:kotest-property", version.ref = "kotest"
 kotlin-multiplatform = { id = "org.jetbrains.kotlin.multiplatform", version.ref = "kotlin" }
 android-kotlin-multiplatform-library = { id = "com.android.kotlin.multiplatform.library", version.ref = "agp" }
 # Standard AGP application plugin for the Android sample app (separate from the
-# multiplatform-library variant used by :src).
+# multiplatform-library variant used by :mdns-browser).
 android-application = { id = "com.android.application", version.ref = "agp" }
 # Compose Compiler plugin shipped by Kotlin since 2.0; pin matches `kotlin`.
 # Applied in the Android sample. AGP 9.0+ ships Kotlin support built in, so no
@@ -183,7 +191,7 @@ skie = { id = "co.touchlab.skie", version.ref = "skie" }
 dokka = { id = "org.jetbrains.dokka", version.ref = "dokka" }
 ktlint = { id = "org.jlleitschuh.gradle.ktlint", version.ref = "ktlint-gradle" }
 detekt = { id = "io.gitlab.arturbosch.detekt", version.ref = "detekt" }
-# kmmbridge-github — applied in src/build.gradle.kts. Publishes the
+# kmmbridge-github — applied in mdns-browser/build.gradle.kts. Publishes the
 # SKIE-enhanced XCFramework zip as a GitHub *Release* asset (public,
 # unauthenticated download) and regenerates the root Package.swift to reference
 # it by URL + checksum. The .github variant is a superset of the core plugin in

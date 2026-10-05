@@ -4,29 +4,59 @@ title: Architecture
 
 # Architecture
 
-TODO: describe how __DISPLAY_NAME__ is put together. The template ships with an
-architecture worth keeping in mind as you flesh this out:
+## One API, three backends
 
-## Headless library
+`MdnsBrowser` is the whole public surface. Behind it, each platform uses the
+most reliable mDNS stack it has, and all three feed one shared registry, so the
+`services` / `changes` semantics are identical everywhere:
 
-The library is headless — it contains no UI. It exposes a public Kotlin API that
-each platform's application layer drives. Keeping it UI-free is what lets the
-same code back an Android app, an iOS/macOS app, and a JVM service.
+| Platform | Backend | Notes |
+|---|---|---|
+| iOS, macOS | `dns_sd` (`DNSServiceBrowse` → `Resolve` → `GetAddrInfo`) | One `appleMain` implementation. mDNSResponder queries, caches, and shares results system-wide. Chosen over `NWBrowser`, which reports endpoints, not host/port/addresses. |
+| Android | `NsdManager` | API 34+: `registerServiceInfoCallback` (live updates). API 30–33: serialized one-shot `resolveService`. |
+| JVM | Built-in querier | Pure Kotlin in `commonMain` over a small socket seam; only the socket is JVM-specific. |
 
-## Apple intermediate source set
+## Availability
 
-iOS and macOS share an Apple intermediate source set. Code common to every Apple
-target lives there once, above the per-target (`iosArm64`, `iosSimulatorArm64`,
-`macosArm64`) leaves, so Apple-specific behaviour isn't duplicated.
+Backends only report two things: a service was *seen* (resolved, re-announced)
+or *lost* (with a cause). The shared `ServiceRegistry` turns those into each
+service's `Availability` and owns the timers:
 
-## Dual distribution
+| Event | Becomes |
+|---|---|
+| seen | `Available` |
+| lost — goodbye (definite) | `Unavailable`, retention starts |
+| lost — expired / platform "lost" (ambiguous) | `Stale`, grace starts |
+| grace elapses | `Unavailable`, retention starts |
+| retention elapses | forgotten (`Removed(Retired)`) |
 
-The same library ships through two channels:
+`services` / `changes` are the view at or above `minimumAvailability`, diffed on
+every transition, so a service whose availability changes inside the view is an
+`Updated`. Only the JVM querier sees goodbyes as such; dns_sd and NsdManager
+report every removal the same way, so there every loss is ambiguous.
 
-- **Maven Central** for Gradle / KMP consumers — Android AAR, multiplatform
-  metadata, and per-target klibs.
-- **GitHub Releases** (via KMMBridge) for pure-Swift SPM consumers — a
-  SKIE-enhanced `__FRAMEWORK__.xcframework` zip referenced from `Package.swift`.
+## The JVM querier
 
-See [Publishing](https://github.com/happycodelucky/__REPO__/blob/main/.github/PUBLISHING.md)
-for how the two channels are produced.
+The querier implements the browsing half of RFC 6762 / 6763:
+
+- **Continuous querying** — PTR queries at 1 s, 2 s, 4 s, … (doubling, capped at
+  60 min) for as long as the browse runs.
+- **Known-answer suppression** — each query lists the PTRs it already has, so
+  responders stay quiet about them.
+- **Resolution** — instances missing SRV/TXT, and hosts missing addresses, are
+  asked for directly (four attempts).
+- **Cache maintenance** — records are re-queried at 80/85/90/95% of their TTL;
+  goodbyes (TTL 0) and cache-flush records retire stale data after one second.
+- **Multicast replies only** — the socket shares port 5353 with the OS
+  responder, so it never asks for unicast replies, which only one of the
+  sharing sockets would receive.
+
+All protocol state lives in one coroutine fed by a single event channel, and
+the whole thing is tested against a fake socket under virtual time.
+
+## Distribution
+
+- **Maven Central** for Gradle / KMP consumers — Android AAR, JVM jar,
+  multiplatform metadata, and per-target klibs.
+- **GitHub Releases** (via KMMBridge) for SPM consumers — a SKIE-enhanced
+  `MdnsKit.xcframework`.

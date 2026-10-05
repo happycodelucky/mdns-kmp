@@ -4,9 +4,13 @@ title: iOS
 
 # iOS
 
-TODO: document anything iOS consumers need beyond adding the package.
+The iOS backend is `dns_sd` over the system mDNSResponder: no multicast
+entitlement is needed. The host app must declare, in `Info.plist`:
 
-Call out required entitlements and `Info.plist` keys — for example local
-network access (`NSLocalNetworkUsageDescription`) for discovery, or App
-Transport Security (ATS) exceptions if the library talks to non-TLS endpoints.
-Note the minimum deployment target.
+- `NSBonjourServices` — every type you browse, e.g. `_airplay._tcp`. A type
+  missing from the list fails with `MdnsError.PermissionDenied`.
+- `NSLocalNetworkUsageDescription` — the text of the Local Network prompt shown
+  on the first browse.
+
+If the user denies the prompt, the denial arrives on `browser.errors` as
+`MdnsError.PermissionDenied`. Minimum deployment target: iOS 18.

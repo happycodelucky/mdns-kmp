@@ -1,7 +1,7 @@
 /*
  * llms.txt (https://llmstxt.org) shipped INSIDE the published artifacts, so an
  * AI tool that has the dependency (in a Gradle cache, a sources jar, an AAR)
- * finds its documentation without the docs site. `template.publish` wires it:
+ * finds its documentation without the docs site. `mdns.publish` wires it:
  * each module generates its own pair from Dokka's Markdown output and packs it
  * into every jar/AAR it publishes, under META-INF/<groupId>/<artifactId>/.
  *

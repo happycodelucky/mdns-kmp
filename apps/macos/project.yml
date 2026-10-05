@@ -1,22 +1,22 @@
-# __PROJECT_NAME__ — macOSApp sample (Xcode project spec for `xcodegen`).
+# mdns — macOSApp sample (Xcode project spec for `xcodegen`).
 #
 # Run `mise run xcodeproj:macos` (or `xcodegen generate` here) to emit
 # macOSApp.xcodeproj. The .xcodeproj is gitignored — the spec is the source of
 # truth. Same local-SPM iteration loop as the iOS sample (`mise run spm:dev`).
 #
 # macOS is the easiest Apple target to run/verify: no simulator/device. The
-# package name __FRAMEWORK__ matches the XCFramework's Swift module name.
+# package name MdnsKit matches the XCFramework's Swift module name.
 
 name: macOSApp
 
 options:
-  bundleIdPrefix: com.happycodelucky.__PROJECT_NAME__.example
+  bundleIdPrefix: com.happycodelucky.mdns.example
   deploymentTarget:
     macOS: "15.0"
   createIntermediateGroups: true
 
 packages:
-  __FRAMEWORK__:
+  MdnsKit:
     path: ../../
 
 targets:
@@ -29,17 +29,25 @@ targets:
     info:
       path: macOSApp/Info.plist
       properties:
-        CFBundleDisplayName: __DISPLAY_NAME__
+        CFBundleDisplayName: mDNS
         CFBundleShortVersionString: "0.1.0"
+        # dns_sd only browses types listed here, and the first browse shows the
+        # Local Network prompt with this text. Keep in sync with ContentView.types.
+        NSLocalNetworkUsageDescription: "Finds media devices and accessories on your network."
+        NSBonjourServices:
+          - _airplay._tcp
+          - _companion-link._tcp
+          - _googlecast._tcp
+          - _hap._tcp
         CFBundleVersion: "1"
         LSApplicationCategoryType: public.app-category.developer-tools
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: com.happycodelucky.__PROJECT_NAME__.example.macos
-        PRODUCT_NAME: "__DISPLAY_NAME__"
+        PRODUCT_BUNDLE_IDENTIFIER: com.happycodelucky.mdns.example.macos
+        PRODUCT_NAME: "mDNS"
         SWIFT_VERSION: "5.10"
         ENABLE_PREVIEWS: "YES"
         CODE_SIGN_ENTITLEMENTS: macOSApp/macOSApp.entitlements
         CODE_SIGN_STYLE: Automatic
     dependencies:
-      - package: __FRAMEWORK__
+      - package: MdnsKit

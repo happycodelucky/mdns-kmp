@@ -1,0 +1,210 @@
+public final class com/happycodelucky/mdns/Availability : java/lang/Enum {
+	public static final field Available Lcom/happycodelucky/mdns/Availability;
+	public static final field Stale Lcom/happycodelucky/mdns/Availability;
+	public static final field Unavailable Lcom/happycodelucky/mdns/Availability;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public final fun isAtLeast (Lcom/happycodelucky/mdns/Availability;)Z
+	public static fun valueOf (Ljava/lang/String;)Lcom/happycodelucky/mdns/Availability;
+	public static fun values ()[Lcom/happycodelucky/mdns/Availability;
+}
+
+public final class com/happycodelucky/mdns/DiscoveredService {
+	public fun <init> (Lcom/happycodelucky/mdns/ServiceType;Ljava/lang/String;Ljava/lang/String;ILjava/util/List;Ljava/util/Map;Lcom/happycodelucky/mdns/Availability;)V
+	public synthetic fun <init> (Lcom/happycodelucky/mdns/ServiceType;Ljava/lang/String;Ljava/lang/String;ILjava/util/List;Ljava/util/Map;Lcom/happycodelucky/mdns/Availability;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun component1 ()Lcom/happycodelucky/mdns/ServiceType;
+	public final fun component2 ()Ljava/lang/String;
+	public final fun component3 ()Ljava/lang/String;
+	public final fun component4 ()I
+	public final fun component5 ()Ljava/util/List;
+	public final fun component6 ()Ljava/util/Map;
+	public final fun component7 ()Lcom/happycodelucky/mdns/Availability;
+	public final fun copy (Lcom/happycodelucky/mdns/ServiceType;Ljava/lang/String;Ljava/lang/String;ILjava/util/List;Ljava/util/Map;Lcom/happycodelucky/mdns/Availability;)Lcom/happycodelucky/mdns/DiscoveredService;
+	public static synthetic fun copy$default (Lcom/happycodelucky/mdns/DiscoveredService;Lcom/happycodelucky/mdns/ServiceType;Ljava/lang/String;Ljava/lang/String;ILjava/util/List;Ljava/util/Map;Lcom/happycodelucky/mdns/Availability;ILjava/lang/Object;)Lcom/happycodelucky/mdns/DiscoveredService;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getAddresses ()Ljava/util/List;
+	public final fun getAvailability ()Lcom/happycodelucky/mdns/Availability;
+	public final fun getHostname ()Ljava/lang/String;
+	public final fun getKey ()Ljava/lang/String;
+	public final fun getName ()Ljava/lang/String;
+	public final fun getPort ()I
+	public final fun getPreferredAddress ()Ljava/lang/String;
+	public final fun getTxt ()Ljava/util/Map;
+	public final fun getType ()Lcom/happycodelucky/mdns/ServiceType;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+	public final fun txtValue (Ljava/lang/String;)Ljava/lang/String;
+}
+
+public abstract class com/happycodelucky/mdns/MdnsError : java/lang/Exception {
+	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/Throwable;Lkotlin/jvm/internal/DefaultConstructorMarker;)V
+}
+
+public final class com/happycodelucky/mdns/MdnsError$MulticastJoinFailed : com/happycodelucky/mdns/MdnsError {
+	public fun <init> (Ljava/lang/String;Ljava/lang/Throwable;)V
+	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/Throwable;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun getDetails ()Ljava/lang/String;
+}
+
+public final class com/happycodelucky/mdns/MdnsError$PermissionDenied : com/happycodelucky/mdns/MdnsError {
+	public fun <init> (Ljava/lang/String;)V
+	public final fun getDetails ()Ljava/lang/String;
+}
+
+public final class com/happycodelucky/mdns/MdnsError$PlatformFailed : com/happycodelucky/mdns/MdnsError {
+	public fun <init> (Ljava/lang/String;I)V
+	public final fun getCode ()I
+	public final fun getDetails ()Ljava/lang/String;
+}
+
+public final class com/happycodelucky/mdns/MdnsError$TransportFailed : com/happycodelucky/mdns/MdnsError {
+	public fun <init> (Ljava/lang/String;Ljava/lang/Throwable;)V
+	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/Throwable;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun getDetails ()Ljava/lang/String;
+}
+
+public abstract interface class com/happycodelucky/mdns/ServiceChange {
+	public abstract fun getService ()Lcom/happycodelucky/mdns/DiscoveredService;
+}
+
+public final class com/happycodelucky/mdns/ServiceChange$Found : com/happycodelucky/mdns/ServiceChange {
+	public fun <init> (Lcom/happycodelucky/mdns/DiscoveredService;)V
+	public final fun component1 ()Lcom/happycodelucky/mdns/DiscoveredService;
+	public final fun copy (Lcom/happycodelucky/mdns/DiscoveredService;)Lcom/happycodelucky/mdns/ServiceChange$Found;
+	public static synthetic fun copy$default (Lcom/happycodelucky/mdns/ServiceChange$Found;Lcom/happycodelucky/mdns/DiscoveredService;ILjava/lang/Object;)Lcom/happycodelucky/mdns/ServiceChange$Found;
+	public fun equals (Ljava/lang/Object;)Z
+	public fun getService ()Lcom/happycodelucky/mdns/DiscoveredService;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/happycodelucky/mdns/ServiceChange$Removed : com/happycodelucky/mdns/ServiceChange {
+	public fun <init> (Lcom/happycodelucky/mdns/DiscoveredService;Lcom/happycodelucky/mdns/ServiceChange$Removed$Reason;)V
+	public final fun component1 ()Lcom/happycodelucky/mdns/DiscoveredService;
+	public final fun component2 ()Lcom/happycodelucky/mdns/ServiceChange$Removed$Reason;
+	public final fun copy (Lcom/happycodelucky/mdns/DiscoveredService;Lcom/happycodelucky/mdns/ServiceChange$Removed$Reason;)Lcom/happycodelucky/mdns/ServiceChange$Removed;
+	public static synthetic fun copy$default (Lcom/happycodelucky/mdns/ServiceChange$Removed;Lcom/happycodelucky/mdns/DiscoveredService;Lcom/happycodelucky/mdns/ServiceChange$Removed$Reason;ILjava/lang/Object;)Lcom/happycodelucky/mdns/ServiceChange$Removed;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getReason ()Lcom/happycodelucky/mdns/ServiceChange$Removed$Reason;
+	public fun getService ()Lcom/happycodelucky/mdns/DiscoveredService;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/happycodelucky/mdns/ServiceChange$Removed$Reason : java/lang/Enum {
+	public static final field Cleared Lcom/happycodelucky/mdns/ServiceChange$Removed$Reason;
+	public static final field Expired Lcom/happycodelucky/mdns/ServiceChange$Removed$Reason;
+	public static final field Goodbye Lcom/happycodelucky/mdns/ServiceChange$Removed$Reason;
+	public static final field Lost Lcom/happycodelucky/mdns/ServiceChange$Removed$Reason;
+	public static final field Retired Lcom/happycodelucky/mdns/ServiceChange$Removed$Reason;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public static fun valueOf (Ljava/lang/String;)Lcom/happycodelucky/mdns/ServiceChange$Removed$Reason;
+	public static fun values ()[Lcom/happycodelucky/mdns/ServiceChange$Removed$Reason;
+}
+
+public final class com/happycodelucky/mdns/ServiceChange$Updated : com/happycodelucky/mdns/ServiceChange {
+	public fun <init> (Lcom/happycodelucky/mdns/DiscoveredService;Lcom/happycodelucky/mdns/DiscoveredService;)V
+	public final fun component1 ()Lcom/happycodelucky/mdns/DiscoveredService;
+	public final fun component2 ()Lcom/happycodelucky/mdns/DiscoveredService;
+	public final fun copy (Lcom/happycodelucky/mdns/DiscoveredService;Lcom/happycodelucky/mdns/DiscoveredService;)Lcom/happycodelucky/mdns/ServiceChange$Updated;
+	public static synthetic fun copy$default (Lcom/happycodelucky/mdns/ServiceChange$Updated;Lcom/happycodelucky/mdns/DiscoveredService;Lcom/happycodelucky/mdns/DiscoveredService;ILjava/lang/Object;)Lcom/happycodelucky/mdns/ServiceChange$Updated;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getPrevious ()Lcom/happycodelucky/mdns/DiscoveredService;
+	public fun getService ()Lcom/happycodelucky/mdns/DiscoveredService;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public abstract class com/happycodelucky/mdns/ServiceTransport {
+	public static final field Companion Lcom/happycodelucky/mdns/ServiceTransport$Companion;
+	public synthetic fun <init> (Ljava/lang/String;Lkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun equals (Ljava/lang/Object;)Z
+	public final fun getLabel ()Ljava/lang/String;
+	public final fun hashCode ()I
+	public final fun toString ()Ljava/lang/String;
+}
+
+public final class com/happycodelucky/mdns/ServiceTransport$Companion {
+	public final fun of (Ljava/lang/String;)Lcom/happycodelucky/mdns/ServiceTransport;
+}
+
+public final class com/happycodelucky/mdns/ServiceTransport$Custom : com/happycodelucky/mdns/ServiceTransport {
+	public fun <init> (Ljava/lang/String;)V
+}
+
+public final class com/happycodelucky/mdns/ServiceTransport$Tcp : com/happycodelucky/mdns/ServiceTransport {
+	public static final field INSTANCE Lcom/happycodelucky/mdns/ServiceTransport$Tcp;
+}
+
+public final class com/happycodelucky/mdns/ServiceTransport$Udp : com/happycodelucky/mdns/ServiceTransport {
+	public static final field INSTANCE Lcom/happycodelucky/mdns/ServiceTransport$Udp;
+}
+
+public final class com/happycodelucky/mdns/ServiceType {
+	public static final field Companion Lcom/happycodelucky/mdns/ServiceType$Companion;
+	public static final field LOCAL_DOMAIN Ljava/lang/String;
+	public fun <init> (Ljava/lang/String;Lcom/happycodelucky/mdns/ServiceTransport;)V
+	public synthetic fun <init> (Ljava/lang/String;Lcom/happycodelucky/mdns/ServiceTransport;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public fun <init> (Ljava/lang/String;Ljava/lang/String;)V
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getLabel ()Ljava/lang/String;
+	public final fun getName ()Ljava/lang/String;
+	public final fun getQualifiedName ()Ljava/lang/String;
+	public final fun getTransport ()Lcom/happycodelucky/mdns/ServiceTransport;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/happycodelucky/mdns/ServiceType$Companion {
+	public final fun parse (Ljava/lang/String;)Lcom/happycodelucky/mdns/ServiceType;
+	public final fun parseOrNull (Ljava/lang/String;)Lcom/happycodelucky/mdns/ServiceType;
+}
+
+public final class com/happycodelucky/mdns/browser/Mdns {
+	public static final field INSTANCE Lcom/happycodelucky/mdns/browser/Mdns;
+	public final fun createBrowser (Ljava/lang/String;)Lcom/happycodelucky/mdns/browser/MdnsBrowser;
+	public final fun createBrowser (Ljava/lang/String;Lcom/happycodelucky/mdns/browser/MdnsBrowserOptions;)Lcom/happycodelucky/mdns/browser/MdnsBrowser;
+	public static synthetic fun createBrowser$default (Lcom/happycodelucky/mdns/browser/Mdns;Ljava/lang/String;ILjava/lang/Object;)Lcom/happycodelucky/mdns/browser/MdnsBrowser;
+}
+
+public abstract interface class com/happycodelucky/mdns/browser/MdnsBrowser : java/lang/AutoCloseable {
+	public static final field Companion Lcom/happycodelucky/mdns/browser/MdnsBrowser$Companion;
+	public abstract fun browse-Kx4hsE0 (Ljava/util/Set;Lkotlin/time/Duration;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public static synthetic fun browse-Kx4hsE0$default (Lcom/happycodelucky/mdns/browser/MdnsBrowser;Ljava/util/Set;Lkotlin/time/Duration;Lkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
+	public abstract fun clearServices (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public abstract fun close ()V
+	public abstract fun getChanges ()Lkotlinx/coroutines/flow/SharedFlow;
+	public abstract fun getErrors ()Lkotlinx/coroutines/flow/SharedFlow;
+	public abstract fun getServices ()Lkotlinx/coroutines/flow/StateFlow;
+	public abstract fun stopBrowse (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+}
+
+public final class com/happycodelucky/mdns/browser/MdnsBrowser$Companion {
+}
+
+public final class com/happycodelucky/mdns/browser/MdnsBrowser$DefaultImpls {
+	public static synthetic fun browse-Kx4hsE0$default (Lcom/happycodelucky/mdns/browser/MdnsBrowser;Ljava/util/Set;Lkotlin/time/Duration;Lkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
+}
+
+public final class com/happycodelucky/mdns/browser/MdnsBrowserOptions {
+	public static final field Companion Lcom/happycodelucky/mdns/browser/MdnsBrowserOptions$Companion;
+	public synthetic fun <init> (Lcom/happycodelucky/mdns/Availability;JLkotlin/time/Duration;ZILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public synthetic fun <init> (Lcom/happycodelucky/mdns/Availability;JLkotlin/time/Duration;ZLkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun getExcludeThisDevice ()Z
+	public final fun getGrace-UwyO8pc ()J
+	public final fun getMinimumAvailability ()Lcom/happycodelucky/mdns/Availability;
+	public final fun getRetention-FghU774 ()Lkotlin/time/Duration;
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/happycodelucky/mdns/browser/MdnsBrowserOptions$Companion {
+	public final fun getDEFAULT_GRACE-UwyO8pc ()J
+	public final fun getDEFAULT_RETENTION-UwyO8pc ()J
+	public final fun withSeconds (Lcom/happycodelucky/mdns/Availability;DLjava/lang/Double;Z)Lcom/happycodelucky/mdns/browser/MdnsBrowserOptions;
+	public static synthetic fun withSeconds$default (Lcom/happycodelucky/mdns/browser/MdnsBrowserOptions$Companion;Lcom/happycodelucky/mdns/Availability;DLjava/lang/Double;ZILjava/lang/Object;)Lcom/happycodelucky/mdns/browser/MdnsBrowserOptions;
+}
+
+public final class com/happycodelucky/mdns/browser/MdnsBrowser_jvmKt {
+	public static final fun MdnsBrowser (Ljava/lang/String;Lcom/happycodelucky/mdns/browser/MdnsBrowserOptions;)Lcom/happycodelucky/mdns/browser/MdnsBrowser;
+	public static synthetic fun MdnsBrowser$default (Ljava/lang/String;Lcom/happycodelucky/mdns/browser/MdnsBrowserOptions;ILjava/lang/Object;)Lcom/happycodelucky/mdns/browser/MdnsBrowser;
+}
+
