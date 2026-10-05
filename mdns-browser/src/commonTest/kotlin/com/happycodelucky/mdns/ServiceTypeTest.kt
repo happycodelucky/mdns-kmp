@@ -21,6 +21,13 @@ class ServiceTypeTest {
     }
 
     @Test
+    fun acceptsRealWorldNamesLongerThanTheRfcLimit() {
+        // 16 characters: over RFC 6763's 15, but what Google TV actually advertises.
+        assertEquals("_androidtvremote2._tcp", ServiceType.parse("_androidtvremote2._tcp").toString())
+        assertEquals(62, ServiceType("x".repeat(62)).name.length)
+    }
+
+    @Test
     fun parsesStringForms() {
         assertEquals(airplay, ServiceType.parse("_airplay._tcp"))
         assertEquals(airplay, ServiceType.parse("_airplay._tcp."))
@@ -58,7 +65,7 @@ class ServiceTypeTest {
         assertNull(ServiceType.parseOrNull("_airplay"))
         assertNull(ServiceType.parseOrNull("_airplay.tcp"))
         assertNull(ServiceType.parseOrNull("_a.b._tcp"))
-        assertFailsWith<IllegalArgumentException> { ServiceType("this-name-is-too-long") }
+        assertFailsWith<IllegalArgumentException> { ServiceType("x".repeat(63)) }
         assertFailsWith<IllegalArgumentException> { ServiceType("bad name") }
         assertFailsWith<IllegalArgumentException> { ServiceTransport.Custom("bad label") }
         assertFailsWith<IllegalArgumentException> { ServiceTransport.Custom("_") }
