@@ -4,6 +4,8 @@ package com.happycodelucky.mdns.browser
 
 import com.happycodelucky.mdns.ServiceTransport
 import com.happycodelucky.mdns.ServiceType
+import com.happycodelucky.mdns.internal.canonicalAddress
+import com.happycodelucky.mdns.internal.thisDeviceAddresses
 import kotlinx.cinterop.ExperimentalForeignApi
 import kotlinx.cinterop.toKString
 import kotlinx.coroutines.delay
@@ -39,6 +41,25 @@ class DnsSdLiveTest {
                     assertTrue(service.addresses.none { it == "::1" || it == "127.0.0.1" }, "loopback address for ${service.name}")
                     assertTrue(service.hostname?.endsWith(".local.") == true)
                 }
+            }
+        }
+    }
+
+    @Test
+    fun excludeThisDeviceDropsThisMacsOwnServices() {
+        if (!enabled) return
+        runBlocking {
+            val options = MdnsBrowserOptions(excludeThisDevice = true)
+            MdnsBrowser(null, options).use { browser ->
+                browser.browse(setOf(ServiceType("_airplay", ServiceTransport.Tcp)))
+                delay(6.seconds)
+                val mine = thisDeviceAddresses()
+                browser.services.value.values
+                    .forEach { println("live (others only): ${it.name} ${it.addresses}") }
+                assertTrue(
+                    browser.services.value.values
+                        .none { s -> s.addresses.any { canonicalAddress(it) in mine } },
+                )
             }
         }
     }

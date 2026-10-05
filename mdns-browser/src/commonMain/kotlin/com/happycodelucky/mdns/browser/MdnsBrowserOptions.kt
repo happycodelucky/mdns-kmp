@@ -41,13 +41,22 @@ public class MdnsBrowserOptions(
      * `clearServices()` or `close()`.
      */
     public val retention: Duration? = DEFAULT_RETENTION,
+    /**
+     * Leave out services hosted on this device — a Mac's own AirPlay receiver, an
+     * app on this phone advertising itself — so only other devices are listed.
+     * A service counts as this device's when any of its addresses belongs to one
+     * of this device's network interfaces (loopback included).
+     */
+    public val excludeThisDevice: Boolean = false,
 ) {
     init {
         require(!grace.isNegative()) { "grace must not be negative: $grace" }
         require(retention?.isNegative() != true) { "retention must not be negative: $retention" }
     }
 
-    override fun toString(): String = "MdnsBrowserOptions(minimumAvailability=$minimumAvailability, grace=$grace, retention=$retention)"
+    override fun toString(): String =
+        "MdnsBrowserOptions(minimumAvailability=$minimumAvailability, grace=$grace, retention=$retention, " +
+            "excludeThisDevice=$excludeThisDevice)"
 
     public companion object {
         /** Default [grace]: covers typical re-announce intervals and Wi-Fi power-save gaps. */
@@ -65,11 +74,13 @@ public class MdnsBrowserOptions(
             minimumAvailability: Availability = Availability.Available,
             graceSeconds: Double = DEFAULT_GRACE.toDouble(DurationUnit.SECONDS),
             retentionSeconds: Double? = DEFAULT_RETENTION.toDouble(DurationUnit.SECONDS),
+            excludeThisDevice: Boolean = false,
         ): MdnsBrowserOptions =
             MdnsBrowserOptions(
                 minimumAvailability = minimumAvailability,
                 grace = graceSeconds.seconds,
                 retention = retentionSeconds?.seconds,
+                excludeThisDevice = excludeThisDevice,
             )
     }
 }

@@ -187,8 +187,9 @@ public final class com/happycodelucky/mdns/browser/MdnsBrowser$DefaultImpls {
 
 public final class com/happycodelucky/mdns/browser/MdnsBrowserOptions {
 	public static final field Companion Lcom/happycodelucky/mdns/browser/MdnsBrowserOptions$Companion;
-	public synthetic fun <init> (Lcom/happycodelucky/mdns/Availability;JLkotlin/time/Duration;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
-	public synthetic fun <init> (Lcom/happycodelucky/mdns/Availability;JLkotlin/time/Duration;Lkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public synthetic fun <init> (Lcom/happycodelucky/mdns/Availability;JLkotlin/time/Duration;ZILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public synthetic fun <init> (Lcom/happycodelucky/mdns/Availability;JLkotlin/time/Duration;ZLkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun getExcludeThisDevice ()Z
 	public final fun getGrace-UwyO8pc ()J
 	public final fun getMinimumAvailability ()Lcom/happycodelucky/mdns/Availability;
 	public final fun getRetention-FghU774 ()Lkotlin/time/Duration;
@@ -198,8 +199,8 @@ public final class com/happycodelucky/mdns/browser/MdnsBrowserOptions {
 public final class com/happycodelucky/mdns/browser/MdnsBrowserOptions$Companion {
 	public final fun getDEFAULT_GRACE-UwyO8pc ()J
 	public final fun getDEFAULT_RETENTION-UwyO8pc ()J
-	public final fun withSeconds (Lcom/happycodelucky/mdns/Availability;DLjava/lang/Double;)Lcom/happycodelucky/mdns/browser/MdnsBrowserOptions;
-	public static synthetic fun withSeconds$default (Lcom/happycodelucky/mdns/browser/MdnsBrowserOptions$Companion;Lcom/happycodelucky/mdns/Availability;DLjava/lang/Double;ILjava/lang/Object;)Lcom/happycodelucky/mdns/browser/MdnsBrowserOptions;
+	public final fun withSeconds (Lcom/happycodelucky/mdns/Availability;DLjava/lang/Double;Z)Lcom/happycodelucky/mdns/browser/MdnsBrowserOptions;
+	public static synthetic fun withSeconds$default (Lcom/happycodelucky/mdns/browser/MdnsBrowserOptions$Companion;Lcom/happycodelucky/mdns/Availability;DLjava/lang/Double;ZILjava/lang/Object;)Lcom/happycodelucky/mdns/browser/MdnsBrowserOptions;
 }
 
 public final class com/happycodelucky/mdns/browser/MdnsBrowser_jvmKt {

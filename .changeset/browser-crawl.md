@@ -23,6 +23,8 @@ Replaces the template's placeholder `Greeter` with the library's first real API,
   `Updated`, not a second `Found`; a goodbye is definite. `MdnsBrowserOptions`
   sets the minimum availability listed (default `Available`), the grace period
   (60 s), and how long unavailable services are remembered (30 min).
+- **`excludeThisDevice`:** an option that leaves out services hosted on this
+  device (matched by address against its own network interfaces).
 - **Backends:** `dns_sd` on iOS and macOS, `NsdManager` on Android, and a
   built-in RFC 6762 querier on the JVM that keeps querying with backoff, so a
   device that misses the first queries is still found.

@@ -123,7 +123,19 @@ val browser = MdnsBrowser(options = MdnsBrowserOptions(minimumAvailability = Ava
 ```
 
 Defaults: minimum `Available`, grace 60 s, retention 30 min (`null` = until
-cleared). Only the JVM can tell a goodbye from an expiry; dns_sd and NsdManager
+cleared).
+
+### Only other devices
+
+A Mac advertises its own AirPlay receiver, and an app may advertise itself; set
+`excludeThisDevice = true` to leave out every service hosted on this device. A
+service counts as this device's when any of its addresses belongs to one of this
+device's network interfaces.
+
+```kotlin
+val browser = MdnsBrowser(options = MdnsBrowserOptions(excludeThisDevice = true))
+```
+ Only the JVM can tell a goodbye from an expiry; dns_sd and NsdManager
 report one "removed", so on Apple and Android every loss starts the grace period.
 From Swift, build options with `MdnsBrowserOptions.companion.withSeconds(…)`.
 

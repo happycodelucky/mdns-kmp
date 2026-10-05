@@ -14,6 +14,8 @@ import com.happycodelucky.mdns.Availability
 import com.happycodelucky.mdns.DiscoveredService
 import com.happycodelucky.mdns.ServiceChange
 import com.happycodelucky.mdns.browser.MdnsBrowserOptions
+import com.happycodelucky.mdns.internal.canonicalAddress
+import com.happycodelucky.mdns.internal.thisDeviceAddresses
 import kotlinx.atomicfu.locks.SynchronizedObject
 import kotlinx.atomicfu.locks.synchronized
 import kotlinx.coroutines.CoroutineScope
@@ -46,10 +48,20 @@ import kotlin.time.Duration
  * Changes are emitted with `tryEmit` while the lock is held, which keeps the
  * change order identical to the state order.
  *
+ * With [MdnsBrowserOptions.excludeThisDevice], a service whose addresses include
+ * one of [thisDeviceAddresses] is never recorded.
+ *
  * @param scope runs the grace and retention timers; the owning browser's scope,
  *   so [close][kotlinx.coroutines.CoroutineScope] cancels them.
+ * @param thisDeviceAddresses this device's interface addresses in canonical form
+ *   (see `canonicalAddress`). Called per sighting, not cached: DHCP and network
+ *   changes move them, and listing interfaces is cheap next to a resolve.
  */
-internal class ServiceRegistry(private val options: MdnsBrowserOptions, private val scope: CoroutineScope) {
+internal class ServiceRegistry(
+    private val options: MdnsBrowserOptions,
+    private val scope: CoroutineScope,
+    private val thisDeviceAddresses: () -> Set<String> = ::thisDeviceAddresses,
+) {
     private val lock = SynchronizedObject()
 
     /** Every remembered service, whatever its availability. */
@@ -77,6 +89,12 @@ internal class ServiceRegistry(private val options: MdnsBrowserOptions, private 
 
     /** [service] is resolved and confirmed right now: record it as `Available`. */
     fun seen(service: DiscoveredService) {
+        if (options.excludeThisDevice && isOnThisDevice(service)) {
+            // Normally never recorded; drop one that became this device's (an
+            // address moved here) as an ambiguous loss.
+            mutate(retiredReason = ServiceChange.Removed.Reason.Lost) { entries.remove(service.key) }
+            return
+        }
         val available = service.copy(availability = Availability.Available)
         mutate(retiredReason = null) {
             val current = entries[available.key]
@@ -118,6 +136,11 @@ internal class ServiceRegistry(private val options: MdnsBrowserOptions, private 
     //
     // Internals
     //
+
+    private fun isOnThisDevice(service: DiscoveredService): Boolean {
+        val mine = thisDeviceAddresses()
+        return service.addresses.any { canonicalAddress(it) in mine }
+    }
 
     /** Record [service] as `Unavailable` (with [cause]) and arm its retention timer. Call with [lock] held. */
     private fun markUnavailable(key: String, service: DiscoveredService, cause: ServiceChange.Removed.Reason?) {

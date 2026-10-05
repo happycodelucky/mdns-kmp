@@ -10,6 +10,7 @@
  *   --minimum <level>     list services at least this available: available (default),
  *                         stale, or unavailable
  *   --grace <seconds>     how long a lost service stays stale (default 60)
+ *   --exclude-this-device leave out services hosted on this machine
  */
 package com.happycodelucky.mdns.cli
 
@@ -37,6 +38,7 @@ fun main(args: Array<String>) {
     var bindInterface: String? = null
     var minimum = Availability.Available
     var graceSeconds = MdnsBrowserOptions.DEFAULT_GRACE.inWholeSeconds.toDouble()
+    var excludeThisDevice = false
     val typeArgs = mutableListOf<String>()
     val iterator = args.iterator()
     while (iterator.hasNext()) {
@@ -49,6 +51,7 @@ fun main(args: Array<String>) {
                     ?: error("--minimum must be one of ${Availability.entries.joinToString { it.name.lowercase() }}")
             }
             "--grace" -> graceSeconds = iterator.next().toDouble()
+            "--exclude-this-device" -> excludeThisDevice = true
             else -> typeArgs += arg
         }
     }
@@ -61,7 +64,11 @@ fun main(args: Array<String>) {
         }
 
     val started = TimeSource.Monotonic.markNow()
-    val options = MdnsBrowserOptions.withSeconds(minimumAvailability = minimum, graceSeconds = graceSeconds)
+    val options = MdnsBrowserOptions.withSeconds(
+            minimumAvailability = minimum,
+            graceSeconds = graceSeconds,
+            excludeThisDevice = excludeThisDevice,
+        )
     MdnsBrowser(bindInterface, options).use { browser ->
         runBlocking {
             browser.changes

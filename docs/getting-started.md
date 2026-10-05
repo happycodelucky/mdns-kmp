@@ -49,6 +49,9 @@ val browser =
     )
 ```
 
+`excludeThisDevice = true` leaves out services hosted on this device (matched by
+address against its network interfaces), so only other devices are listed.
+
 A service that comes back while it's still remembered arrives as `Updated`
 (its availability rising back to `Available`), never as a second `Found`.
 

@@ -39,7 +39,9 @@ class ServiceRegistryTest {
         minimum: Availability = Availability.Available,
         grace: Duration = 60.seconds,
         retention: Duration? = 30.minutes,
-    ) = ServiceRegistry(MdnsBrowserOptions(minimum, grace, retention), backgroundScope)
+        excludeThisDevice: Boolean = false,
+        thisDevice: () -> Set<String> = { setOf("127.0.0.1", "192.168.4.10", "fe80::aaaa") },
+    ) = ServiceRegistry(MdnsBrowserOptions(minimum, grace, retention, excludeThisDevice), backgroundScope, thisDevice)
 
     private fun TestScope.advance(by: Duration) {
         advanceTimeBy(by)
@@ -208,5 +210,39 @@ class ServiceRegistryTest {
                 assertEquals(listOf(Reason.Cleared, Reason.Cleared), reasons)
             }
             assertTrue(registry.services.value.isEmpty())
+        }
+
+    @Test
+    fun excludeThisDeviceSkipsServicesAtOneOfOurAddresses() =
+        runTest {
+            val registry = registry(excludeThisDevice = true)
+            // Java spells IPv6 long-hand with a zone; it still matches fe80::aaaa.
+            val ours = appleTv.copy(name = "This Mac", addresses = listOf("192.168.4.200", "fe80:0:0:0:0:0:0:aaaa%en0"))
+            registry.changes.test {
+                registry.seen(ours)
+                registry.seen(appleTv)
+                assertEquals(ServiceChange.Found(appleTv), awaitItem())
+                expectNoEvents()
+            }
+            assertEquals(setOf(appleTv.key), registry.services.value.keys)
+        }
+
+    @Test
+    fun servicesOnThisDeviceAreListedByDefault() =
+        runTest {
+            val registry = registry()
+            registry.seen(appleTv.copy(addresses = listOf("192.168.4.10")))
+            assertEquals(1, registry.services.value.size)
+        }
+
+    @Test
+    fun aServiceThatMovesOntoThisDeviceIsDropped() =
+        runTest {
+            val registry = registry(excludeThisDevice = true)
+            registry.seen(appleTv)
+            registry.changes.test {
+                registry.seen(appleTv.copy(addresses = listOf("192.168.4.10")))
+                assertEquals(ServiceChange.Removed(appleTv, Reason.Lost), awaitItem())
+            }
         }
 }

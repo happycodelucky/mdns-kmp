@@ -52,10 +52,11 @@ struct ContentView: View {
 
     private func browse() async {
         do {
-            // Keep services listed through short advertising gaps; they show as
+            // Only other devices (not this Mac's own AirPlay receiver), and keep
+            // services listed through short advertising gaps; they show as
             // stale until they're back or the grace period runs out.
             let options = MdnsBrowserOptions.companion.withSeconds(
-                minimumAvailability: .stale, graceSeconds: 60, retentionSeconds: 1800)
+                minimumAvailability: .stale, graceSeconds: 60, retentionSeconds: 1800, excludeThisDevice: true)
             let browser = try Mdns.shared.createBrowser(bindInterface: nil, options: options)
             defer { browser.close() }
             try await browser.browse(types: Self.types, timeout: nil)
