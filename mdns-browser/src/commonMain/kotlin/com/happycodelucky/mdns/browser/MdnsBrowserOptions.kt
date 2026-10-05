@@ -13,8 +13,8 @@ import kotlin.time.DurationUnit
  * Availability policy for an [MdnsBrowser].
  *
  * ```kotlin
- * // A stable device list: keep services through short gaps, show them as unconfirmed.
- * MdnsBrowser(options = MdnsBrowserOptions(minimumAvailability = Availability.Unconfirmed))
+ * // A stable device list: keep services through short gaps, show them as stale.
+ * MdnsBrowser(options = MdnsBrowserOptions(minimumAvailability = Availability.Stale))
  * ```
  *
  * From Swift, use [withSeconds] — `Duration` doesn't bridge to Swift.
@@ -24,12 +24,12 @@ public class MdnsBrowserOptions(
      * The least certain [Availability] a service may have and still be listed in
      * `services` / `changes`. The default, [Availability.Available], lists only
      * services confirmed right now — so one that flaps also blinks in and out of
-     * the list. [Availability.Unconfirmed] keeps it listed through [grace];
+     * the list. [Availability.Stale] keeps it listed through [grace];
      * [Availability.Unavailable] also lists known-gone services until [retention].
      */
     public val minimumAvailability: Availability = Availability.Available,
     /**
-     * How long an ambiguously lost service stays [Availability.Unconfirmed] before
+     * How long an ambiguously lost service stays [Availability.Stale] before
      * it's declared [Availability.Unavailable]. Long enough to ride out advertising
      * gaps and power-save naps; short enough that a UI isn't left showing a device
      * that's really gone.

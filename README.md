@@ -67,15 +67,15 @@ The browser tracks each service's `availability` so you don't have to debounce:
 | Availability | Meaning |
 |---|---|
 | `Available` | Resolved and recently confirmed. |
-| `Unconfirmed` | Lost for an ambiguous reason (records expired, platform reported it lost) and within the `grace` period — it may come back, and if it does that's an `Updated`, not a new `Found`. |
-| `Unavailable` | Known gone: it sent an mDNS goodbye, or stayed unconfirmed for the whole grace period. Remembered for `retention`, then `Removed(Retired)`. |
+| `Stale` | Lost for an ambiguous reason (records expired, platform reported it lost) and within the `grace` period — it may come back, and if it does that's an `Updated`, not a new `Found`. |
+| `Unavailable` | Known gone: it sent an mDNS goodbye, or stayed stale for the whole grace period. Remembered for `retention`, then `Removed(Retired)`. |
 
 `services` and `changes` list only services at or above the browser's
 `minimumAvailability`:
 
 ```kotlin
-// A stable device list: keep services through short gaps, badge them while unconfirmed.
-val browser = MdnsBrowser(options = MdnsBrowserOptions(minimumAvailability = Availability.Unconfirmed))
+// A stable device list: keep services through short gaps, badge them while stale.
+val browser = MdnsBrowser(options = MdnsBrowserOptions(minimumAvailability = Availability.Stale))
 ```
 
 Defaults: minimum `Available`, grace 60 s, retention 30 min (`null` = until

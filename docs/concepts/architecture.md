@@ -26,7 +26,7 @@ service's `Availability` and owns the timers:
 |---|---|
 | seen | `Available` |
 | lost — goodbye (definite) | `Unavailable`, retention starts |
-| lost — expired / platform "lost" (ambiguous) | `Unconfirmed`, grace starts |
+| lost — expired / platform "lost" (ambiguous) | `Stale`, grace starts |
 | grace elapses | `Unavailable`, retention starts |
 | retention elapses | forgotten (`Removed(Retired)`) |
 

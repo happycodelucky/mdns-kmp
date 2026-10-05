@@ -4,7 +4,7 @@
  * The Apple, Android, and JVM backends discover services in very different ways,
  * but all of them end up saying "this instance resolves to X" (seen) or "this
  * instance is gone, and here's how I know" (lost). This class turns those
- * statements into availability — Available → Unconfirmed → Unavailable → retired —
+ * statements into availability — Available → Stale → Unavailable → retired —
  * and into the public StateFlow + change stream, so debouncing and change
  * semantics are identical on every platform.
  */
@@ -33,7 +33,7 @@ import kotlin.time.Duration
  * - [seen] → `Available` (from any state — a returning service is an update, not
  *   a new arrival, as long as it's still remembered);
  * - [lost] with `Goodbye` → `Unavailable` at once: the service said it's leaving;
- * - [lost] with any other cause → `Unconfirmed`, then `Unavailable` once
+ * - [lost] with any other cause → `Stale`, then `Unavailable` once
  *   [MdnsBrowserOptions.grace] passes without a [seen];
  * - `Unavailable` for [MdnsBrowserOptions.retention] → forgotten (`Retired`).
  *
@@ -99,7 +99,7 @@ internal class ServiceRegistry(private val options: MdnsBrowserOptions, private 
                 }
 
                 !definite && entry.service.availability == Availability.Available -> {
-                    val next = Entry(entry.service.copy(availability = Availability.Unconfirmed), cause, ++generation)
+                    val next = Entry(entry.service.copy(availability = Availability.Stale), cause, ++generation)
                     entries[key] = next
                     after(options.grace, key, next.generation) { markUnavailable(key, next.service, cause) }
                 }

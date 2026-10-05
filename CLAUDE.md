@@ -29,7 +29,7 @@ built-in RFC 6762 querier in `commonMain` (`internal/querier/`) over a
   browser API and internals in `com.happycodelucky.mdns.browser`. Shared code
   must never reference the browser (not even a KDoc link).
 - **Availability lives in the registry** (LESSONS D-010): backends report only
-  `seen` / `lost(cause)`; `ServiceRegistry` owns the Available → Unconfirmed →
+  `seen` / `lost(cause)`; `ServiceRegistry` owns the Available → Stale →
   Unavailable → retired state machine and its timers. Never debounce in a backend.
 - **Swift sees one framework:** `MdnsKit`, pinned by `mdns.frameworkName` in the
   module's gradle.properties, not derived from the module name.

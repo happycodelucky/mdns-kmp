@@ -154,17 +154,17 @@ class QuerierMdnsBrowserTest {
         }
 
     @Test
-    fun goodbyeIsDefiniteButExpiryIsOnlyUnconfirmed() =
+    fun goodbyeIsDefiniteButExpiryIsOnlyStale() =
         runTest {
             val browser = browser(minimum = Availability.Unavailable)
             browser.browse(setOf(HomeTheater.type))
             runCurrent()
             socket.respond(HomeTheater.all())
             runCurrent()
-            // Nobody refreshes the 120 s SRV/A records: ambiguous, so only Unconfirmed.
+            // Nobody refreshes the 120 s SRV/A records: ambiguous, so only Stale.
             advance(120.seconds)
             assertEquals(
-                Availability.Unconfirmed,
+                Availability.Stale,
                 browser.services.value.values
                     .single()
                     .availability,

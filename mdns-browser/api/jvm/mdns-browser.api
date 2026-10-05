@@ -1,7 +1,7 @@
 public final class com/happycodelucky/mdns/Availability : java/lang/Enum {
 	public static final field Available Lcom/happycodelucky/mdns/Availability;
+	public static final field Stale Lcom/happycodelucky/mdns/Availability;
 	public static final field Unavailable Lcom/happycodelucky/mdns/Availability;
-	public static final field Unconfirmed Lcom/happycodelucky/mdns/Availability;
 	public static fun getEntries ()Lkotlin/enums/EnumEntries;
 	public final fun isAtLeast (Lcom/happycodelucky/mdns/Availability;)Z
 	public static fun valueOf (Ljava/lang/String;)Lcom/happycodelucky/mdns/Availability;

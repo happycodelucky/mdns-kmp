@@ -32,7 +32,7 @@ suspend fun main() {
 
 ## Services that come and go
 
-Each `DiscoveredService` carries an `availability` — `Available`, `Unconfirmed`
+Each `DiscoveredService` carries an `availability` — `Available`, `Stale`
 (lost for an ambiguous reason, inside the grace period), or `Unavailable`
 (it said goodbye, or grace ran out). Pick what `services` lists with
 `MdnsBrowserOptions`:
@@ -41,7 +41,7 @@ Each `DiscoveredService` carries an `availability` — `Available`, `Unconfirmed
 val browser =
     MdnsBrowser(
         options = MdnsBrowserOptions(
-            minimumAvailability = Availability.Unconfirmed, // ride out short gaps
+            minimumAvailability = Availability.Stale, // ride out short gaps
             grace = 60.seconds,
             retention = 30.minutes,
         ),

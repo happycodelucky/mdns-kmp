@@ -13,7 +13,7 @@ Replaces the template's placeholder `Greeter` with the library's first real API,
   `MdnsBrowser()` / `Mdns.createBrowser()`; on Android also `MdnsBrowser(context)`.
 - **`ServiceType`**, **`DiscoveredService`** (name, hostname, port, addresses,
   TXT), **`ServiceChange`**, **`MdnsError`**.
-- **Availability:** each service carries `Available` / `Unconfirmed` /
+- **Availability:** each service carries `Available` / `Stale` /
   `Unavailable`. An ambiguous loss (expired records, a platform "lost") gets a
   grace period before it counts as gone, and a service that returns is an
   `Updated`, not a second `Found`; a goodbye is definite. `MdnsBrowserOptions`

@@ -48,9 +48,9 @@ struct ContentView: View {
     private func browse() async {
         do {
             // Keep services listed through short advertising gaps; they show as
-            // unconfirmed until they're back or the grace period runs out.
+            // stale until they're back or the grace period runs out.
             let options = MdnsBrowserOptions.companion.withSeconds(
-                minimumAvailability: .unconfirmed, graceSeconds: 60, retentionSeconds: 1800)
+                minimumAvailability: .stale, graceSeconds: 60, retentionSeconds: 1800)
             let browser = try Mdns.shared.createBrowser(bindInterface: nil, options: options)
             defer { browser.close() }
             let types = Set(Self.types.map { ServiceType.companion.parse(value: $0) })

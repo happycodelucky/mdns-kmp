@@ -50,16 +50,16 @@ class ServiceRegistryTest {
     @Test
     fun ambiguousLossLeavesTheDefaultViewButComesBackAsAnUpdate() =
         runTest {
-            val registry = registry(minimum = Availability.Unconfirmed)
+            val registry = registry(minimum = Availability.Stale)
             registry.changes.test {
                 registry.seen(appleTv)
                 assertEquals(ServiceChange.Found(appleTv), awaitItem())
                 registry.lost(appleTv.key, Reason.Expired)
-                assertEquals(ServiceChange.Updated(appleTv.at(Availability.Unconfirmed), appleTv), awaitItem())
+                assertEquals(ServiceChange.Updated(appleTv.at(Availability.Stale), appleTv), awaitItem())
                 advance(30.seconds)
                 registry.seen(appleTv)
                 // Back within grace: one update, no Removed/Found flap.
-                assertEquals(ServiceChange.Updated(appleTv, appleTv.at(Availability.Unconfirmed)), awaitItem())
+                assertEquals(ServiceChange.Updated(appleTv, appleTv.at(Availability.Stale)), awaitItem())
                 advance(5.minutes)
                 expectNoEvents()
             }
@@ -73,7 +73,7 @@ class ServiceRegistryTest {
                 registry.seen(appleTv)
                 awaitItem()
                 registry.lost(appleTv.key, Reason.Lost)
-                assertEquals(ServiceChange.Removed(appleTv.at(Availability.Unconfirmed), Reason.Lost), awaitItem())
+                assertEquals(ServiceChange.Removed(appleTv.at(Availability.Stale), Reason.Lost), awaitItem())
                 registry.seen(appleTv)
                 assertEquals(ServiceChange.Found(appleTv), awaitItem())
             }
@@ -82,7 +82,7 @@ class ServiceRegistryTest {
     @Test
     fun graceElapsingMakesTheServiceUnavailable() =
         runTest {
-            val registry = registry(minimum = Availability.Unconfirmed, grace = 10.seconds)
+            val registry = registry(minimum = Availability.Stale, grace = 10.seconds)
             registry.seen(appleTv)
             registry.lost(appleTv.key, Reason.Expired)
             registry.changes.test {
@@ -111,7 +111,7 @@ class ServiceRegistryTest {
         }
 
     @Test
-    fun goodbyeWhileUnconfirmedSettlesItAtOnce() =
+    fun goodbyeWhileStaleSettlesItAtOnce() =
         runTest {
             val registry = registry(minimum = Availability.Unavailable)
             registry.seen(appleTv)
@@ -156,7 +156,7 @@ class ServiceRegistryTest {
     @Test
     fun aReturnCancelsThePendingGraceTimer() =
         runTest {
-            val registry = registry(minimum = Availability.Unconfirmed, grace = 10.seconds)
+            val registry = registry(minimum = Availability.Stale, grace = 10.seconds)
             registry.seen(appleTv)
             registry.lost(appleTv.key, Reason.Expired)
             advance(5.seconds)
@@ -173,7 +173,7 @@ class ServiceRegistryTest {
     @Test
     fun repeatedAmbiguousLossDoesNotRestartGrace() =
         runTest {
-            val registry = registry(minimum = Availability.Unconfirmed, grace = 10.seconds)
+            val registry = registry(minimum = Availability.Stale, grace = 10.seconds)
             registry.seen(appleTv)
             registry.lost(appleTv.key, Reason.Expired)
             advance(8.seconds)

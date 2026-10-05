@@ -8,8 +8,8 @@
  *   --timeout <seconds>   stop after this long (default 10; 0 = until Ctrl-C)
  *   --interface <name>    browse on one interface only (e.g. en0)
  *   --minimum <level>     list services at least this available: available (default),
- *                         unconfirmed, or unavailable
- *   --grace <seconds>     how long a lost service stays unconfirmed (default 60)
+ *                         stale, or unavailable
+ *   --grace <seconds>     how long a lost service stays stale (default 60)
  */
 package com.happycodelucky.mdns.cli
 

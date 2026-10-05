@@ -8,8 +8,8 @@
 // Library unique name: <com.happycodelucky.mdns:mdns-browser>
 final enum class com.happycodelucky.mdns/Availability : kotlin/Enum<com.happycodelucky.mdns/Availability> { // com.happycodelucky.mdns/Availability|null[0]
     enum entry Available // com.happycodelucky.mdns/Availability.Available|null[0]
+    enum entry Stale // com.happycodelucky.mdns/Availability.Stale|null[0]
     enum entry Unavailable // com.happycodelucky.mdns/Availability.Unavailable|null[0]
-    enum entry Unconfirmed // com.happycodelucky.mdns/Availability.Unconfirmed|null[0]
 
     final val entries // com.happycodelucky.mdns/Availability.entries|#static{}entries[0]
         final fun <get-entries>(): kotlin.enums/EnumEntries<com.happycodelucky.mdns/Availability> // com.happycodelucky.mdns/Availability.entries.<get-entries>|<get-entries>#static(){}[0]
