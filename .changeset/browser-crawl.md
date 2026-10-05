@@ -13,6 +13,12 @@ Replaces the template's placeholder `Greeter` with the library's first real API,
   `MdnsBrowser()` / `Mdns.createBrowser()`; on Android also `MdnsBrowser(context)`.
 - **`ServiceType`**, **`DiscoveredService`** (name, hostname, port, addresses,
   TXT), **`ServiceChange`**, **`MdnsError`**.
+- **Availability:** each service carries `Available` / `Unconfirmed` /
+  `Unavailable`. An ambiguous loss (expired records, a platform "lost") gets a
+  grace period before it counts as gone, and a service that returns is an
+  `Updated`, not a second `Found`; a goodbye is definite. `MdnsBrowserOptions`
+  sets the minimum availability listed (default `Available`), the grace period
+  (60 s), and how long unavailable services are remembered (30 min).
 - **Backends:** `dns_sd` on iOS and macOS, `NsdManager` on Android, and a
   built-in RFC 6762 querier on the JVM that keeps querying with backoff, so a
   device that misses the first queries is still found.

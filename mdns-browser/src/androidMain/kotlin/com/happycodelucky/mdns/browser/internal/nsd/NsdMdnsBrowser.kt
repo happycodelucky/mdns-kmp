@@ -24,6 +24,7 @@ import com.happycodelucky.mdns.MdnsError
 import com.happycodelucky.mdns.ServiceChange
 import com.happycodelucky.mdns.ServiceType
 import com.happycodelucky.mdns.browser.MdnsBrowser
+import com.happycodelucky.mdns.browser.MdnsBrowserOptions
 import com.happycodelucky.mdns.browser.internal.ServiceRegistry
 import com.happycodelucky.mdns.internal.decodeTxtAttributes
 import com.happycodelucky.mdns.serviceKey
@@ -45,12 +46,17 @@ import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
 import kotlin.time.Duration
 
-/** [MdnsBrowser] backed by [NsdManager]. */
-internal class NsdMdnsBrowser(context: Context) : MdnsBrowser {
+/**
+ * [MdnsBrowser] backed by [NsdManager].
+ *
+ * NSD reports a lost service without saying whether it said goodbye or lapsed,
+ * so every loss here is ambiguous (`Lost`) and starts the grace period.
+ */
+internal class NsdMdnsBrowser(context: Context, options: MdnsBrowserOptions) : MdnsBrowser {
     private val log = Logger.withTag("mdns")
     private val nsd = context.getSystemService(Context.NSD_SERVICE) as NsdManager
-    private val registry = ServiceRegistry()
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+    private val registry = ServiceRegistry(options, scope)
     private val executor: ExecutorService = Executors.newSingleThreadExecutor { Thread(it, "mdns-nsd").apply { isDaemon = true } }
     private var timeoutJob: Job? = null
 
@@ -156,7 +162,7 @@ internal class NsdMdnsBrowser(context: Context) : MdnsBrowser {
             synchronized(lock) {
                 val key = serviceKey(info.serviceName, type)
                 stopResolverLocked(key)
-                registry.remove(key, ServiceChange.Removed.Reason.Lost)
+                registry.lost(key, ServiceChange.Removed.Reason.Lost)
             }
         }
 
@@ -204,7 +210,7 @@ internal class NsdMdnsBrowser(context: Context) : MdnsBrowser {
                         synchronized(lock) {
                             if (resolvers[key] !== this@Resolver) return
                             published = null
-                            registry.remove(key, ServiceChange.Removed.Reason.Lost)
+                            registry.lost(key, ServiceChange.Removed.Reason.Lost)
                         }
                     }
 
@@ -233,7 +239,7 @@ internal class NsdMdnsBrowser(context: Context) : MdnsBrowser {
             val service = DiscoveredService(type, name, hostname = null, port, addresses.distinct(), decodeTxtAttributes(attributes))
             if (service == published) return
             published = service
-            registry.upsert(service)
+            registry.seen(service)
         }
     }
 

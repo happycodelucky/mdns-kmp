@@ -16,12 +16,15 @@ import com.happycodelucky.mdns.internal.androidApplicationContext
  * Create an [MdnsBrowser] backed by the platform NSD service.
  *
  * @param context any Context; its application Context is used.
+ * @param options how services that come and go are reported.
  */
-public fun MdnsBrowser(context: Context): MdnsBrowser = NsdMdnsBrowser(context.applicationContext)
+public fun MdnsBrowser(context: Context, options: MdnsBrowserOptions = MdnsBrowserOptions()): MdnsBrowser =
+    NsdMdnsBrowser(context.applicationContext, options)
 
 /**
  * The common factory. [bindInterface] is ignored: the system NSD service chooses
  * the network.
  */
 @Throws(MdnsError::class)
-public actual fun MdnsBrowser(bindInterface: String?): MdnsBrowser = NsdMdnsBrowser(androidApplicationContext)
+public actual fun MdnsBrowser(bindInterface: String?, options: MdnsBrowserOptions): MdnsBrowser =
+    NsdMdnsBrowser(androidApplicationContext, options)

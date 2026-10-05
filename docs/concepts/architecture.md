@@ -16,6 +16,25 @@ most reliable mDNS stack it has, and all three feed one shared registry, so the
 | Android | `NsdManager` | API 34+: `registerServiceInfoCallback` (live updates). API 30–33: serialized one-shot `resolveService`. |
 | JVM | Built-in querier | Pure Kotlin in `commonMain` over a small socket seam; only the socket is JVM-specific. |
 
+## Availability
+
+Backends only report two things: a service was *seen* (resolved, re-announced)
+or *lost* (with a cause). The shared `ServiceRegistry` turns those into each
+service's `Availability` and owns the timers:
+
+| Event | Becomes |
+|---|---|
+| seen | `Available` |
+| lost — goodbye (definite) | `Unavailable`, retention starts |
+| lost — expired / platform "lost" (ambiguous) | `Unconfirmed`, grace starts |
+| grace elapses | `Unavailable`, retention starts |
+| retention elapses | forgotten (`Removed(Retired)`) |
+
+`services` / `changes` are the view at or above `minimumAvailability`, diffed on
+every transition, so a service whose availability changes inside the view is an
+`Updated`. Only the JVM querier sees goodbyes as such; dns_sd and NsdManager
+report every removal the same way, so there every loss is ambiguous.
+
 ## The JVM querier
 
 The querier implements the browsing half of RFC 6762 / 6763:

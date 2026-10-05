@@ -6,6 +6,19 @@
 // - Show declarations: true
 
 // Library unique name: <com.happycodelucky.mdns:mdns-browser>
+final enum class com.happycodelucky.mdns/Availability : kotlin/Enum<com.happycodelucky.mdns/Availability> { // com.happycodelucky.mdns/Availability|null[0]
+    enum entry Available // com.happycodelucky.mdns/Availability.Available|null[0]
+    enum entry Unavailable // com.happycodelucky.mdns/Availability.Unavailable|null[0]
+    enum entry Unconfirmed // com.happycodelucky.mdns/Availability.Unconfirmed|null[0]
+
+    final val entries // com.happycodelucky.mdns/Availability.entries|#static{}entries[0]
+        final fun <get-entries>(): kotlin.enums/EnumEntries<com.happycodelucky.mdns/Availability> // com.happycodelucky.mdns/Availability.entries.<get-entries>|<get-entries>#static(){}[0]
+
+    final fun isAtLeast(com.happycodelucky.mdns/Availability): kotlin/Boolean // com.happycodelucky.mdns/Availability.isAtLeast|isAtLeast(com.happycodelucky.mdns.Availability){}[0]
+    final fun valueOf(kotlin/String): com.happycodelucky.mdns/Availability // com.happycodelucky.mdns/Availability.valueOf|valueOf#static(kotlin.String){}[0]
+    final fun values(): kotlin/Array<com.happycodelucky.mdns/Availability> // com.happycodelucky.mdns/Availability.values|values#static(){}[0]
+}
+
 abstract interface com.happycodelucky.mdns.browser/MdnsBrowser : kotlin/AutoCloseable { // com.happycodelucky.mdns.browser/MdnsBrowser|null[0]
     abstract val changes // com.happycodelucky.mdns.browser/MdnsBrowser.changes|{}changes[0]
         abstract fun <get-changes>(): kotlinx.coroutines.flow/SharedFlow<com.happycodelucky.mdns/ServiceChange> // com.happycodelucky.mdns.browser/MdnsBrowser.changes.<get-changes>|<get-changes>(){}[0]
@@ -59,6 +72,7 @@ sealed interface com.happycodelucky.mdns/ServiceChange { // com.happycodelucky.m
             enum entry Expired // com.happycodelucky.mdns/ServiceChange.Removed.Reason.Expired|null[0]
             enum entry Goodbye // com.happycodelucky.mdns/ServiceChange.Removed.Reason.Goodbye|null[0]
             enum entry Lost // com.happycodelucky.mdns/ServiceChange.Removed.Reason.Lost|null[0]
+            enum entry Retired // com.happycodelucky.mdns/ServiceChange.Removed.Reason.Retired|null[0]
 
             final val entries // com.happycodelucky.mdns/ServiceChange.Removed.Reason.entries|#static{}entries[0]
                 final fun <get-entries>(): kotlin.enums/EnumEntries<com.happycodelucky.mdns/ServiceChange.Removed.Reason> // com.happycodelucky.mdns/ServiceChange.Removed.Reason.entries.<get-entries>|<get-entries>#static(){}[0]
@@ -85,11 +99,35 @@ sealed interface com.happycodelucky.mdns/ServiceChange { // com.happycodelucky.m
     }
 }
 
+final class com.happycodelucky.mdns.browser/MdnsBrowserOptions { // com.happycodelucky.mdns.browser/MdnsBrowserOptions|null[0]
+    constructor <init>(com.happycodelucky.mdns/Availability = ..., kotlin.time/Duration = ..., kotlin.time/Duration? = ...) // com.happycodelucky.mdns.browser/MdnsBrowserOptions.<init>|<init>(com.happycodelucky.mdns.Availability;kotlin.time.Duration;kotlin.time.Duration?){}[0]
+
+    final val grace // com.happycodelucky.mdns.browser/MdnsBrowserOptions.grace|{}grace[0]
+        final fun <get-grace>(): kotlin.time/Duration // com.happycodelucky.mdns.browser/MdnsBrowserOptions.grace.<get-grace>|<get-grace>(){}[0]
+    final val minimumAvailability // com.happycodelucky.mdns.browser/MdnsBrowserOptions.minimumAvailability|{}minimumAvailability[0]
+        final fun <get-minimumAvailability>(): com.happycodelucky.mdns/Availability // com.happycodelucky.mdns.browser/MdnsBrowserOptions.minimumAvailability.<get-minimumAvailability>|<get-minimumAvailability>(){}[0]
+    final val retention // com.happycodelucky.mdns.browser/MdnsBrowserOptions.retention|{}retention[0]
+        final fun <get-retention>(): kotlin.time/Duration? // com.happycodelucky.mdns.browser/MdnsBrowserOptions.retention.<get-retention>|<get-retention>(){}[0]
+
+    final fun toString(): kotlin/String // com.happycodelucky.mdns.browser/MdnsBrowserOptions.toString|toString(){}[0]
+
+    final object Companion { // com.happycodelucky.mdns.browser/MdnsBrowserOptions.Companion|null[0]
+        final val DEFAULT_GRACE // com.happycodelucky.mdns.browser/MdnsBrowserOptions.Companion.DEFAULT_GRACE|{}DEFAULT_GRACE[0]
+            final fun <get-DEFAULT_GRACE>(): kotlin.time/Duration // com.happycodelucky.mdns.browser/MdnsBrowserOptions.Companion.DEFAULT_GRACE.<get-DEFAULT_GRACE>|<get-DEFAULT_GRACE>(){}[0]
+        final val DEFAULT_RETENTION // com.happycodelucky.mdns.browser/MdnsBrowserOptions.Companion.DEFAULT_RETENTION|{}DEFAULT_RETENTION[0]
+            final fun <get-DEFAULT_RETENTION>(): kotlin.time/Duration // com.happycodelucky.mdns.browser/MdnsBrowserOptions.Companion.DEFAULT_RETENTION.<get-DEFAULT_RETENTION>|<get-DEFAULT_RETENTION>(){}[0]
+
+        final fun withSeconds(com.happycodelucky.mdns/Availability = ..., kotlin/Double = ..., kotlin/Double? = ...): com.happycodelucky.mdns.browser/MdnsBrowserOptions // com.happycodelucky.mdns.browser/MdnsBrowserOptions.Companion.withSeconds|withSeconds(com.happycodelucky.mdns.Availability;kotlin.Double;kotlin.Double?){}[0]
+    }
+}
+
 final class com.happycodelucky.mdns/DiscoveredService { // com.happycodelucky.mdns/DiscoveredService|null[0]
-    constructor <init>(com.happycodelucky.mdns/ServiceType, kotlin/String, kotlin/String?, kotlin/Int, kotlin.collections/List<kotlin/String>, kotlin.collections/Map<kotlin/String, kotlin/String>) // com.happycodelucky.mdns/DiscoveredService.<init>|<init>(com.happycodelucky.mdns.ServiceType;kotlin.String;kotlin.String?;kotlin.Int;kotlin.collections.List<kotlin.String>;kotlin.collections.Map<kotlin.String,kotlin.String>){}[0]
+    constructor <init>(com.happycodelucky.mdns/ServiceType, kotlin/String, kotlin/String?, kotlin/Int, kotlin.collections/List<kotlin/String>, kotlin.collections/Map<kotlin/String, kotlin/String>, com.happycodelucky.mdns/Availability = ...) // com.happycodelucky.mdns/DiscoveredService.<init>|<init>(com.happycodelucky.mdns.ServiceType;kotlin.String;kotlin.String?;kotlin.Int;kotlin.collections.List<kotlin.String>;kotlin.collections.Map<kotlin.String,kotlin.String>;com.happycodelucky.mdns.Availability){}[0]
 
     final val addresses // com.happycodelucky.mdns/DiscoveredService.addresses|{}addresses[0]
         final fun <get-addresses>(): kotlin.collections/List<kotlin/String> // com.happycodelucky.mdns/DiscoveredService.addresses.<get-addresses>|<get-addresses>(){}[0]
+    final val availability // com.happycodelucky.mdns/DiscoveredService.availability|{}availability[0]
+        final fun <get-availability>(): com.happycodelucky.mdns/Availability // com.happycodelucky.mdns/DiscoveredService.availability.<get-availability>|<get-availability>(){}[0]
     final val hostname // com.happycodelucky.mdns/DiscoveredService.hostname|{}hostname[0]
         final fun <get-hostname>(): kotlin/String? // com.happycodelucky.mdns/DiscoveredService.hostname.<get-hostname>|<get-hostname>(){}[0]
     final val key // com.happycodelucky.mdns/DiscoveredService.key|{}key[0]
@@ -111,7 +149,8 @@ final class com.happycodelucky.mdns/DiscoveredService { // com.happycodelucky.md
     final fun component4(): kotlin/Int // com.happycodelucky.mdns/DiscoveredService.component4|component4(){}[0]
     final fun component5(): kotlin.collections/List<kotlin/String> // com.happycodelucky.mdns/DiscoveredService.component5|component5(){}[0]
     final fun component6(): kotlin.collections/Map<kotlin/String, kotlin/String> // com.happycodelucky.mdns/DiscoveredService.component6|component6(){}[0]
-    final fun copy(com.happycodelucky.mdns/ServiceType = ..., kotlin/String = ..., kotlin/String? = ..., kotlin/Int = ..., kotlin.collections/List<kotlin/String> = ..., kotlin.collections/Map<kotlin/String, kotlin/String> = ...): com.happycodelucky.mdns/DiscoveredService // com.happycodelucky.mdns/DiscoveredService.copy|copy(com.happycodelucky.mdns.ServiceType;kotlin.String;kotlin.String?;kotlin.Int;kotlin.collections.List<kotlin.String>;kotlin.collections.Map<kotlin.String,kotlin.String>){}[0]
+    final fun component7(): com.happycodelucky.mdns/Availability // com.happycodelucky.mdns/DiscoveredService.component7|component7(){}[0]
+    final fun copy(com.happycodelucky.mdns/ServiceType = ..., kotlin/String = ..., kotlin/String? = ..., kotlin/Int = ..., kotlin.collections/List<kotlin/String> = ..., kotlin.collections/Map<kotlin/String, kotlin/String> = ..., com.happycodelucky.mdns/Availability = ...): com.happycodelucky.mdns/DiscoveredService // com.happycodelucky.mdns/DiscoveredService.copy|copy(com.happycodelucky.mdns.ServiceType;kotlin.String;kotlin.String?;kotlin.Int;kotlin.collections.List<kotlin.String>;kotlin.collections.Map<kotlin.String,kotlin.String>;com.happycodelucky.mdns.Availability){}[0]
     final fun equals(kotlin/Any?): kotlin/Boolean // com.happycodelucky.mdns/DiscoveredService.equals|equals(kotlin.Any?){}[0]
     final fun hashCode(): kotlin/Int // com.happycodelucky.mdns/DiscoveredService.hashCode|hashCode(){}[0]
     final fun toString(): kotlin/String // com.happycodelucky.mdns/DiscoveredService.toString|toString(){}[0]
@@ -188,6 +227,7 @@ sealed class com.happycodelucky.mdns/MdnsError : kotlin/Exception { // com.happy
 
 final object com.happycodelucky.mdns.browser/Mdns { // com.happycodelucky.mdns.browser/Mdns|null[0]
     final fun createBrowser(kotlin/String? = ...): com.happycodelucky.mdns.browser/MdnsBrowser // com.happycodelucky.mdns.browser/Mdns.createBrowser|createBrowser(kotlin.String?){}[0]
+    final fun createBrowser(kotlin/String?, com.happycodelucky.mdns.browser/MdnsBrowserOptions): com.happycodelucky.mdns.browser/MdnsBrowser // com.happycodelucky.mdns.browser/Mdns.createBrowser|createBrowser(kotlin.String?;com.happycodelucky.mdns.browser.MdnsBrowserOptions){}[0]
 }
 
-final fun com.happycodelucky.mdns.browser/MdnsBrowser(kotlin/String? = ...): com.happycodelucky.mdns.browser/MdnsBrowser // com.happycodelucky.mdns.browser/MdnsBrowser|MdnsBrowser(kotlin.String?){}[0]
+final fun com.happycodelucky.mdns.browser/MdnsBrowser(kotlin/String? = ..., com.happycodelucky.mdns.browser/MdnsBrowserOptions = ...): com.happycodelucky.mdns.browser/MdnsBrowser // com.happycodelucky.mdns.browser/MdnsBrowser|MdnsBrowser(kotlin.String?;com.happycodelucky.mdns.browser.MdnsBrowserOptions){}[0]

@@ -35,6 +35,11 @@ public data class DiscoveredService(
      * [txtValue] for the case-insensitive lookup DNS-SD specifies.
      */
     val txt: Map<String, String>,
+    /**
+     * How sure the browser is that the service is still reachable. Only services at
+     * or above the browser's minimum availability are listed.
+     */
+    val availability: Availability = Availability.Available,
 ) {
     /**
      * The registry key: the fully qualified, escaped instance name, lowercased,

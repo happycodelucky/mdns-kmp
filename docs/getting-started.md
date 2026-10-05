@@ -30,5 +30,26 @@ suspend fun main() {
 - After the `timeout` (or `stopBrowse()`), the registry keeps its last-known
   services. `clearServices()` empties it.
 
+## Services that come and go
+
+Each `DiscoveredService` carries an `availability` — `Available`, `Unconfirmed`
+(lost for an ambiguous reason, inside the grace period), or `Unavailable`
+(it said goodbye, or grace ran out). Pick what `services` lists with
+`MdnsBrowserOptions`:
+
+```kotlin
+val browser =
+    MdnsBrowser(
+        options = MdnsBrowserOptions(
+            minimumAvailability = Availability.Unconfirmed, // ride out short gaps
+            grace = 60.seconds,
+            retention = 30.minutes,
+        ),
+    )
+```
+
+A service that comes back while it's still remembered arrives as `Updated`
+(its availability rising back to `Available`), never as a second `Found`.
+
 On Android, construct the browser with `MdnsBrowser(context)`, or call
 `MdnsBrowser()` and let the bundled `MdnsInitializer` supply the Context.

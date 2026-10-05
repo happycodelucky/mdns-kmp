@@ -3,8 +3,10 @@
 package com.happycodelucky.mdns.browser.internal.querier
 
 import app.cash.turbine.test
+import com.happycodelucky.mdns.Availability
 import com.happycodelucky.mdns.DiscoveredService
 import com.happycodelucky.mdns.ServiceChange
+import com.happycodelucky.mdns.browser.MdnsBrowserOptions
 import com.happycodelucky.mdns.internal.dns.DnsQuestion
 import com.happycodelucky.mdns.internal.dns.DnsType
 import com.happycodelucky.mdns.internal.dns.RData
@@ -26,11 +28,12 @@ class QuerierMdnsBrowserTest {
     private val socket = FakeMdnsSocket()
     private val ptrQuestion = DnsQuestion(HomeTheater.typeName, DnsType.PTR)
 
-    private fun TestScope.browser() =
+    private fun TestScope.browser(minimum: Availability = Availability.Available) =
         QuerierMdnsBrowser(
             socketFactory = { socket },
             parentScope = backgroundScope,
             timeSource = testScheduler.timeSource,
+            options = MdnsBrowserOptions(minimumAvailability = minimum),
             random = MinimumJitter,
         )
 
@@ -147,6 +150,42 @@ class QuerierMdnsBrowserTest {
                 val removed = assertIs<ServiceChange.Removed>(awaitItem())
                 assertEquals(ServiceChange.Removed.Reason.Goodbye, removed.reason)
             }
+            browser.close()
+        }
+
+    @Test
+    fun goodbyeIsDefiniteButExpiryIsOnlyUnconfirmed() =
+        runTest {
+            val browser = browser(minimum = Availability.Unavailable)
+            browser.browse(setOf(HomeTheater.type))
+            runCurrent()
+            socket.respond(HomeTheater.all())
+            runCurrent()
+            // Nobody refreshes the 120 s SRV/A records: ambiguous, so only Unconfirmed.
+            advance(120.seconds)
+            assertEquals(
+                Availability.Unconfirmed,
+                browser.services.value.values
+                    .single()
+                    .availability,
+            )
+            // It comes back, then says goodbye: definite, so Unavailable without a grace period.
+            socket.respond(HomeTheater.all())
+            runCurrent()
+            assertEquals(
+                Availability.Available,
+                browser.services.value.values
+                    .single()
+                    .availability,
+            )
+            socket.respond(listOf(HomeTheater.ptr(ttl = 0)))
+            advance(1.seconds)
+            assertEquals(
+                Availability.Unavailable,
+                browser.services.value.values
+                    .single()
+                    .availability,
+            )
             browser.close()
         }
 

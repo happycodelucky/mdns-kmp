@@ -23,7 +23,12 @@ struct ContentView: View {
         NavigationStack {
             List(services, id: \.key) { service in
                 VStack(alignment: .leading, spacing: 4) {
-                    Text(service.name).font(.headline)
+                    HStack {
+                        Text(service.name).font(.headline)
+                        if service.availability != .available {
+                            Text(service.availability.name.lowercased()).font(.caption).foregroundStyle(.orange)
+                        }
+                    }
                     Text("\(service.type.description()) \(service.preferredAddress):\(service.port)")
                         .font(.subheadline)
                     Text(service.txt.map { "\($0.key)=\($0.value)" }.sorted().joined(separator: " "))
@@ -42,7 +47,11 @@ struct ContentView: View {
 
     private func browse() async {
         do {
-            let browser = try Mdns.shared.createBrowser(bindInterface: nil)
+            // Keep services listed through short advertising gaps; they show as
+            // unconfirmed until they're back or the grace period runs out.
+            let options = MdnsBrowserOptions.companion.withSeconds(
+                minimumAvailability: .unconfirmed, graceSeconds: 60, retentionSeconds: 1800)
+            let browser = try Mdns.shared.createBrowser(bindInterface: nil, options: options)
             defer { browser.close() }
             let types = Set(Self.types.map { ServiceType.companion.parse(value: $0) })
             try await browser.browse(types: types, timeout: nil)

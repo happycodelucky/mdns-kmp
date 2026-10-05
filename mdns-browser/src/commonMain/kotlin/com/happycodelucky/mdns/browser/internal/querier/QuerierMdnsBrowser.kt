@@ -21,6 +21,7 @@ import com.happycodelucky.mdns.MdnsError
 import com.happycodelucky.mdns.ServiceChange
 import com.happycodelucky.mdns.ServiceType
 import com.happycodelucky.mdns.browser.MdnsBrowser
+import com.happycodelucky.mdns.browser.MdnsBrowserOptions
 import com.happycodelucky.mdns.browser.internal.ServiceRegistry
 import com.happycodelucky.mdns.internal.dns.DnsQuestion
 import com.happycodelucky.mdns.internal.dns.DnsRecord
@@ -72,19 +73,21 @@ internal data class QuerierConfig(
  *   [close] cancels only the browser's work. Tests pass their `backgroundScope`.
  * @param timeSource the clock for TTLs and query schedules; tests pass the test
  *   scheduler's so `now` and `delay` advance together.
+ * @param options the availability policy handed to the registry.
  * @param random jitter for the first query (RFC 6762 §5.2: 20–120 ms).
  */
 internal class QuerierMdnsBrowser(
     private val socketFactory: () -> MdnsSocket,
     parentScope: CoroutineScope,
     timeSource: TimeSource,
+    options: MdnsBrowserOptions = MdnsBrowserOptions(),
     private val random: Random = Random.Default,
     private val config: QuerierConfig = QuerierConfig(),
 ) : MdnsBrowser {
     private val log = Logger.withTag("mdns")
-    private val registry = ServiceRegistry()
     private val job = SupervisorJob(parentScope.coroutineContext[Job])
     private val scope = CoroutineScope(parentScope.coroutineContext + job)
+    private val registry = ServiceRegistry(options, scope)
     private val events = Channel<Event>(Channel.UNLIMITED)
     private val startLock = Mutex()
     private val started = timeSource.markNow()
@@ -103,8 +106,11 @@ internal class QuerierMdnsBrowser(
     /** Pending resolution of an instance or host, keyed by `DnsName.key`. */
     private val resolves = HashMap<String, ResolveSchedule>()
 
-    /** Instances whose records left through a goodbye, so their removal reports the right reason. */
+    /** Instances whose records left through a goodbye, so the registry hears a definite loss. */
     private val goodbyes = HashSet<String>()
+
+    /** Keys resolved at the last reconcile — the services this querier currently vouches for. */
+    private var present: Set<String> = emptySet()
 
     override val services: StateFlow<Map<String, DiscoveredService>> get() = registry.services
     override val changes: SharedFlow<ServiceChange> get() = registry.changes
@@ -216,6 +222,7 @@ internal class QuerierMdnsBrowser(
                 resolves.clear()
                 goodbyes.clear()
                 tracked.retainAll(queries.keys)
+                present = emptySet()
                 registry.clear(ServiceChange.Removed.Reason.Cleared)
                 // Restart the fast cadence so the emptied registry refills promptly.
                 queries.values.forEach {
@@ -308,11 +315,14 @@ internal class QuerierMdnsBrowser(
         for (type in tracked) {
             cache.ptrTargets(type.dnsName).mapNotNull { cache.resolvedService(type, it) }.forEach { resolved[it.key] = it }
         }
-        for (key in registry.services.value.keys - resolved.keys) {
-            val reason = if (key in goodbyes) ServiceChange.Removed.Reason.Goodbye else ServiceChange.Removed.Reason.Expired
-            registry.remove(key, reason)
+        // A goodbye is definite; a lapsed TTL is ambiguous (the device may simply have
+        // missed a refresh), so the registry treats the two differently.
+        for (key in present - resolved.keys) {
+            val cause = if (key in goodbyes) ServiceChange.Removed.Reason.Goodbye else ServiceChange.Removed.Reason.Expired
+            registry.lost(key, cause)
         }
-        resolved.values.forEach(registry::upsert)
+        resolved.values.forEach(registry::seen)
+        present = resolved.keys
         goodbyes.clear()
     }
 

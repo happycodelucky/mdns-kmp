@@ -58,6 +58,31 @@ try await browser.browse(types: [ServiceType.companion.parse(value: "_airplay._t
 for await services in browser.services { render(Array(services.values)) }
 ```
 
+### Services that come and go
+
+mDNS services flap: a device dozing in Wi-Fi power save misses a refresh, a TTL
+lapses between announcements, a platform reports "lost" and then "found" again.
+The browser tracks each service's `availability` so you don't have to debounce:
+
+| Availability | Meaning |
+|---|---|
+| `Available` | Resolved and recently confirmed. |
+| `Unconfirmed` | Lost for an ambiguous reason (records expired, platform reported it lost) and within the `grace` period — it may come back, and if it does that's an `Updated`, not a new `Found`. |
+| `Unavailable` | Known gone: it sent an mDNS goodbye, or stayed unconfirmed for the whole grace period. Remembered for `retention`, then `Removed(Retired)`. |
+
+`services` and `changes` list only services at or above the browser's
+`minimumAvailability`:
+
+```kotlin
+// A stable device list: keep services through short gaps, badge them while unconfirmed.
+val browser = MdnsBrowser(options = MdnsBrowserOptions(minimumAvailability = Availability.Unconfirmed))
+```
+
+Defaults: minimum `Available`, grace 60 s, retention 30 min (`null` = until
+cleared). Only the JVM can tell a goodbye from an expiry; dns_sd and NsdManager
+report one "removed", so on Apple and Android every loss starts the grace period.
+From Swift, build options with `MdnsBrowserOptions.companion.withSeconds(…)`.
+
 ### Platform setup
 
 - **iOS / macOS:** list every browsed type under `NSBonjourServices` in the app's

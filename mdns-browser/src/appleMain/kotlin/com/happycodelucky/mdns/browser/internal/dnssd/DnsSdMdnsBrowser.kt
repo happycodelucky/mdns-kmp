@@ -25,6 +25,7 @@ import com.happycodelucky.mdns.MdnsError
 import com.happycodelucky.mdns.ServiceChange
 import com.happycodelucky.mdns.ServiceType
 import com.happycodelucky.mdns.browser.MdnsBrowser
+import com.happycodelucky.mdns.browser.MdnsBrowserOptions
 import com.happycodelucky.mdns.browser.internal.ServiceRegistry
 import com.happycodelucky.mdns.internal.decodeTxtStrings
 import com.happycodelucky.mdns.internal.dns.splitTxtRdata
@@ -85,14 +86,19 @@ private const val MAX_HOST = 1025
 /**
  * [MdnsBrowser] backed by dns_sd.
  *
+ * dns_sd reports a removal the same way whether the service said goodbye or its
+ * records lapsed, so every loss here is ambiguous (`Lost`) and starts the grace
+ * period.
+ *
+ * @param options the availability policy handed to the registry.
  * @param interfaceIndex the interface to browse on; `0` (kDNSServiceInterfaceIndexAny)
  *   browses every interface.
  */
-internal class DnsSdMdnsBrowser(private val interfaceIndex: UInt) : MdnsBrowser {
+internal class DnsSdMdnsBrowser(private val interfaceIndex: UInt, options: MdnsBrowserOptions) : MdnsBrowser {
     private val log = Logger.withTag("mdns")
-    private val registry = ServiceRegistry()
     private val queue = dispatch_queue_create("com.happycodelucky.mdns.dnssd", null)
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+    private val registry = ServiceRegistry(options, scope)
     private var timeoutJob: Job? = null
 
     // --- Queue-owned state ----------------------------------------------------
@@ -216,7 +222,7 @@ internal class DnsSdMdnsBrowser(private val interfaceIndex: UInt) : MdnsBrowser 
                 if (instance.interfaces.isEmpty()) {
                     instance.cancel()
                     instances.remove(key)
-                    registry.remove(key, ServiceChange.Removed.Reason.Lost)
+                    registry.lost(key, ServiceChange.Removed.Reason.Lost)
                 }
             }
         }
@@ -298,7 +304,7 @@ internal class DnsSdMdnsBrowser(private val interfaceIndex: UInt) : MdnsBrowser 
                 addresses.isEmpty() -> {
                     if (published != null) {
                         published = null
-                        registry.remove(key, ServiceChange.Removed.Reason.Lost)
+                        registry.lost(key, ServiceChange.Removed.Reason.Lost)
                     }
                 }
 
@@ -311,7 +317,7 @@ internal class DnsSdMdnsBrowser(private val interfaceIndex: UInt) : MdnsBrowser 
                     val service = DiscoveredService(type, name, host, port, ordered, txt)
                     if (service != published) {
                         published = service
-                        registry.upsert(service)
+                        registry.seen(service)
                     }
                 }
             }

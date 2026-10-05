@@ -7,11 +7,16 @@
  * Run: ./gradlew :jvm-cli:run --args="_airplay._tcp _companion-link._tcp --timeout 10"
  *   --timeout <seconds>   stop after this long (default 10; 0 = until Ctrl-C)
  *   --interface <name>    browse on one interface only (e.g. en0)
+ *   --minimum <level>     list services at least this available: available (default),
+ *                         unconfirmed, or unavailable
+ *   --grace <seconds>     how long a lost service stays unconfirmed (default 60)
  */
 package com.happycodelucky.mdns.cli
 
+import com.happycodelucky.mdns.Availability
 import com.happycodelucky.mdns.DiscoveredService
 import com.happycodelucky.mdns.browser.MdnsBrowser
+import com.happycodelucky.mdns.browser.MdnsBrowserOptions
 import com.happycodelucky.mdns.ServiceChange
 import com.happycodelucky.mdns.ServiceType
 import kotlinx.coroutines.awaitCancellation
@@ -30,12 +35,20 @@ private val DEFAULT_TYPES = listOf("_airplay._tcp", "_companion-link._tcp", "_go
 fun main(args: Array<String>) {
     var timeoutSeconds = 10L
     var bindInterface: String? = null
+    var minimum = Availability.Available
+    var graceSeconds = MdnsBrowserOptions.DEFAULT_GRACE.inWholeSeconds.toDouble()
     val typeArgs = mutableListOf<String>()
     val iterator = args.iterator()
     while (iterator.hasNext()) {
         when (val arg = iterator.next()) {
             "--timeout" -> timeoutSeconds = iterator.next().toLong()
             "--interface" -> bindInterface = iterator.next()
+            "--minimum" -> {
+                val level = iterator.next()
+                minimum = Availability.entries.firstOrNull { it.name.equals(level, ignoreCase = true) }
+                    ?: error("--minimum must be one of ${Availability.entries.joinToString { it.name.lowercase() }}")
+            }
+            "--grace" -> graceSeconds = iterator.next().toDouble()
             else -> typeArgs += arg
         }
     }
@@ -48,7 +61,8 @@ fun main(args: Array<String>) {
         }
 
     val started = TimeSource.Monotonic.markNow()
-    MdnsBrowser(bindInterface).use { browser ->
+    val options = MdnsBrowserOptions.withSeconds(minimumAvailability = minimum, graceSeconds = graceSeconds)
+    MdnsBrowser(bindInterface, options).use { browser ->
         runBlocking {
             browser.changes
                     .onEach { change ->
@@ -56,7 +70,8 @@ fun main(args: Array<String>) {
                         when (change) {
                             is ServiceChange.Found -> println("$at  +  ${describe(change.service)}")
                             is ServiceChange.Updated -> println("$at  ~  ${describe(change.service)}")
-                            is ServiceChange.Removed -> println("$at  -  ${change.service.name} (${change.reason})")
+                            is ServiceChange.Removed ->
+                                println("$at  -  ${change.service.name} [${change.service.type}] (${change.reason})")
                         }
                     }.launchIn(this)
             browser.errors.onEach { System.err.println("error: ${it.message}") }.launchIn(this)
@@ -70,5 +85,5 @@ fun main(args: Array<String>) {
 }
 
 private fun describe(service: DiscoveredService): String =
-    "${service.name} [${service.type}] ${service.hostname}:${service.port} " +
+    "${service.name} [${service.type}] ${service.availability} ${service.hostname}:${service.port} " +
         "${service.addresses.joinToString(",")} ${service.txt.entries.joinToString(" ") { "${it.key}=${it.value}" }}"
