@@ -74,8 +74,11 @@ public class ServiceType(
         /** The link-local multicast DNS domain. The only domain this library browses. */
         public const val LOCAL_DOMAIN: String = "local."
 
-        // RFC 6763 §7.2 caps the service name at 15 characters.
-        private const val MAX_SERVICE_NAME_LENGTH = 15
+        // RFC 6763 §7.2 caps the service name at 15 characters, but real devices
+        // exceed it — Google TV advertises `_androidtvremote2._tcp` (16), and
+        // mDNSResponder and NsdManager browse it fine — so only the DNS label
+        // limit (63 bytes, underscore included) is enforced.
+        private const val MAX_SERVICE_NAME_LENGTH = 62
 
         /**
          * Parse a service type written as one string, `_name._transport`. A trailing

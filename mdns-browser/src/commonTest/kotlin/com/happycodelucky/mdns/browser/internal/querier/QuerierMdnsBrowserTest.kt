@@ -18,6 +18,7 @@ import kotlinx.coroutines.test.runTest
 import kotlin.random.Random
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertIs
 import kotlin.test.assertTrue
 import kotlin.time.Duration
@@ -323,5 +324,19 @@ class QuerierMdnsBrowserTest {
             browser.browse(setOf(HomeTheater.type))
             browser.close()
             assertTrue(socket.closed)
+        }
+
+    @Test
+    fun closeWhileBrowsingStopsCleanlyAndLaterCallsFail() =
+        runTest {
+            val browser = browser()
+            browser.browse(setOf(HomeTheater.type))
+            advance(20.milliseconds)
+            browser.close()
+            // A response arriving after close must not reach a closed channel.
+            socket.respond(HomeTheater.all())
+            advance(10.seconds)
+            assertFailsWith<IllegalStateException> { browser.browse(setOf(HomeTheater.type)) }
+            browser.stopBrowse()
         }
 }
