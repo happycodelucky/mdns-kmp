@@ -41,6 +41,10 @@ public data class DiscoveredService(
      */
     val availability: Availability = Availability.Available,
 ) {
+    init {
+        require(addresses.isNotEmpty()) { "DiscoveredService must have at least one address" }
+    }
+
     /**
      * The registry key: the fully qualified, escaped instance name, lowercased,
      * e.g. `home theater._airplay._tcp.local.` — unique per instance on a LAN.
@@ -54,9 +58,13 @@ public data class DiscoveredService(
     val preferredAddress: String
         get() =
             addresses.firstOrNull { ':' !in it }
-                ?: addresses.firstOrNull { '%' !in it }
+                ?: addresses.firstOrNull { !isLinkLocalIpv6(it) }
                 ?: addresses.first()
 }
+
+/** True for an IPv6 link-local address (`fe80::/10` or any `%zone`-scoped literal). */
+@Suppress("MagicNumber")
+private fun isLinkLocalIpv6(address: String): Boolean = '%' in address || (address.substringBefore(':').toIntOrNull(16) in 0xFE80..0xFEBF)
 
 /**
  * The registry key for an instance [name] of [type]: the escaped fully qualified

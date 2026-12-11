@@ -28,6 +28,7 @@ import kotlin.concurrent.thread
 
 private const val MAX_DATAGRAM = 9_000
 private const val MDNS_TTL = 255
+private const val RECEIVE_ERROR_BACKOFF_MS = 50L
 
 /**
  * The JVM [MdnsSocket].
@@ -83,7 +84,7 @@ internal class JvmMdnsSocket(interfaceName: String?) : MdnsSocket {
         thread(name = "mdns-receive", isDaemon = true) {
             val buffer = ByteArray(MAX_DATAGRAM)
             while (running.value) {
-                runCatching {
+                try {
                     val packet = DatagramPacket(buffer, buffer.size)
                     socket.receive(packet)
                     incoming.tryEmit(
@@ -93,6 +94,9 @@ internal class JvmMdnsSocket(interfaceName: String?) : MdnsSocket {
                             source = "${packet.address?.hostAddress}:${packet.port}",
                         ),
                     )
+                } catch (_: Exception) {
+                    if (!running.value || socket.isClosed) break
+                    runCatching { Thread.sleep(RECEIVE_ERROR_BACKOFF_MS) }
                 }
             }
         }
@@ -100,6 +104,7 @@ internal class JvmMdnsSocket(interfaceName: String?) : MdnsSocket {
 
     override suspend fun send(bytes: ByteArray) {
         sendLock.withLock {
+            if (!running.value) throw MdnsError.TransportFailed("socket is closed")
             withContext(Dispatchers.IO) {
                 // One socket, several interfaces: point IP_MULTICAST_IF at each in
                 // turn. The query goes out wherever it can; only a total failure

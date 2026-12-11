@@ -536,4 +536,27 @@ class QuerierMdnsBrowserTest {
             assertFailsWith<IllegalStateException> { browser.browse(setOf(HomeTheater.type)) }
             assertTrue(socket.closed)
         }
+
+    @Test
+    fun ignoresResponsesWithNonZeroRcodeOrOpcode() =
+        runTest {
+            val browser = browser()
+            browser.browse(setOf(HomeTheater.type))
+            runCurrent()
+            val raw =
+                com.happycodelucky.mdns.internal.dns.encodeMessage(
+                    com.happycodelucky.mdns.internal.dns
+                        .DnsMessage(isResponse = true, answers = HomeTheater.all()),
+                )
+            // Set RCODE = 3 (NXDOMAIN) in header flags byte 3 (RFC 6762 §18.3 requires ignoring).
+            val badRcode = raw.copyOf().apply { this[3] = (this[3].toInt() or 0x03).toByte() }
+            socket.incoming.tryEmit(MdnsPacket(badRcode, MDNS_PORT, "192.168.4.31:5353"))
+            // Set OPCODE = 1 (IQUERY) in header flags byte 2.
+            val badOpcode = raw.copyOf().apply { this[2] = (this[2].toInt() or 0x08).toByte() }
+            socket.incoming.tryEmit(MdnsPacket(badOpcode, MDNS_PORT, "192.168.4.31:5353"))
+            runCurrent()
+
+            assertTrue(browser.services.value.isEmpty())
+            browser.close()
+        }
 }

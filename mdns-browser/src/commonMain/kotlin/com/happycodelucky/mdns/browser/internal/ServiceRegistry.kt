@@ -19,6 +19,8 @@ import com.happycodelucky.mdns.internal.thisDeviceAddresses
 import kotlinx.atomicfu.locks.SynchronizedObject
 import kotlinx.atomicfu.locks.synchronized
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -27,6 +29,9 @@ import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 import kotlin.time.Duration
+import kotlin.time.Duration.Companion.seconds
+import kotlin.time.TimeMark
+import kotlin.time.TimeSource
 
 /**
  * Thread-safe registry of services with their availability.
@@ -61,14 +66,22 @@ internal class ServiceRegistry(
     private val options: MdnsBrowserOptions,
     private val scope: CoroutineScope,
     private val thisDeviceAddresses: () -> Set<String> = ::thisDeviceAddresses,
+    private val timeSource: TimeSource = TimeSource.Monotonic,
 ) {
     private val lock = SynchronizedObject()
 
     /** Every remembered service, whatever its availability. */
     private val entries = LinkedHashMap<String, Entry>()
 
+    /** Active grace/retention timer per key, cancelled whenever a service transitions or clears. */
+    private val timers = HashMap<String, Job>()
+
     /** Bumped on every transition, so a timer armed for an older state does nothing. */
     private var generation = 0L
+
+    /** Short-TTL cache for [thisDeviceAddresses] so packet bursts don't hammer OS interface enumeration. */
+    private var cachedDeviceAddresses: Set<String> = emptySet()
+    private var cachedDeviceAddressesAt: TimeMark? = null
 
     private class Entry(
         val service: DiscoveredService,
@@ -92,13 +105,20 @@ internal class ServiceRegistry(
         if (options.excludeThisDevice && isOnThisDevice(service)) {
             // Normally never recorded; drop one that became this device's (an
             // address moved here) as an ambiguous loss.
-            mutate(retiredReason = ServiceChange.Removed.Reason.Lost) { entries.remove(service.key) }
+            mutate(retiredReason = ServiceChange.Removed.Reason.Lost) {
+                val removed = entries.remove(service.key) != null
+                if (removed) timers.remove(service.key)?.cancel()
+                removed
+            }
             return
         }
         val available = service.copy(availability = Availability.Available)
         mutate(retiredReason = null) {
             val current = entries[available.key]
-            if (current?.service != available) entries[available.key] = Entry(available, cause = null, generation = ++generation)
+            if (current?.service == available) return@mutate false
+            timers.remove(available.key)?.cancel()
+            entries[available.key] = Entry(available, cause = null, generation = ++generation)
+            true
         }
     }
 
@@ -109,17 +129,23 @@ internal class ServiceRegistry(
      */
     fun lost(key: String, cause: ServiceChange.Removed.Reason) {
         mutate(retiredReason = null) {
-            val entry = entries[key] ?: return@mutate
+            val entry = entries[key] ?: return@mutate false
             val definite = cause == ServiceChange.Removed.Reason.Goodbye
             when {
                 definite && entry.service.availability != Availability.Unavailable -> {
                     markUnavailable(key, entry.service, cause)
+                    true
                 }
 
                 !definite && entry.service.availability == Availability.Available -> {
                     val next = Entry(entry.service.copy(availability = Availability.Stale), cause, ++generation)
                     entries[key] = next
-                    after(options.grace, key, next.generation) { markUnavailable(key, next.service, cause) }
+                    armTimerLocked(options.grace, key, next.generation) { markUnavailable(key, next.service, cause) }
+                    true
+                }
+
+                else -> {
+                    false
                 }
             }
         }
@@ -128,8 +154,12 @@ internal class ServiceRegistry(
     /** Forget every service, emitting `Removed` with [reason] for each listed one. */
     fun clear(reason: ServiceChange.Removed.Reason) {
         mutate(retiredReason = reason) {
+            if (entries.isEmpty()) return@mutate false
+            timers.values.forEach { it.cancel() }
+            timers.clear()
             entries.clear()
             generation++
+            true
         }
     }
 
@@ -138,29 +168,55 @@ internal class ServiceRegistry(
     //
 
     private fun isOnThisDevice(service: DiscoveredService): Boolean {
-        val mine = thisDeviceAddresses()
+        val mine = currentDeviceAddresses()
         return service.addresses.any { canonicalAddress(it) in mine }
+    }
+
+    private fun currentDeviceAddresses(): Set<String> {
+        val cached =
+            synchronized(lock) {
+                val at = cachedDeviceAddressesAt
+                if (at != null && at.elapsedNow() < DEVICE_ADDRESS_CACHE_TTL) cachedDeviceAddresses else null
+            }
+        if (cached != null) return cached
+        val fresh = thisDeviceAddresses()
+        synchronized(lock) {
+            cachedDeviceAddresses = fresh
+            cachedDeviceAddressesAt = timeSource.markNow()
+        }
+        return fresh
     }
 
     /** Record [service] as `Unavailable` (with [cause]) and arm its retention timer. Call with [lock] held. */
     private fun markUnavailable(key: String, service: DiscoveredService, cause: ServiceChange.Removed.Reason?) {
+        timers.remove(key)?.cancel()
         val next = Entry(service.copy(availability = Availability.Unavailable), cause, ++generation)
         entries[key] = next
-        options.retention?.let { retention -> after(retention, key, next.generation) { entries.remove(key) } }
+        options.retention?.let { retention -> armTimerLocked(retention, key, next.generation) { entries.remove(key) } }
     }
 
     /**
-     * Run [action] under the lock after [delay], unless the service under [key] has
-     * moved on (a newer [generation]) in the meantime.
+     * Arm a timer for [key] under [lock], cancelling any previous timer for [key].
+     * Launched `LAZY` so it is started outside the critical section.
      */
-    private fun after(delay: Duration, key: String, armedAt: Long, action: () -> Unit) {
-        scope.launch {
-            delay(delay)
-            mutate(retiredReason = ServiceChange.Removed.Reason.Retired) {
-                if (entries[key]?.generation == armedAt) action()
+    private fun armTimerLocked(delay: Duration, key: String, armedAt: Long, action: () -> Unit) {
+        timers.remove(key)?.cancel()
+        val job =
+            scope.launch(start = CoroutineStart.LAZY) {
+                delay(delay)
+                mutate(retiredReason = ServiceChange.Removed.Reason.Retired) {
+                    if (entries[key]?.generation != armedAt) return@mutate false
+                    timers.remove(key)
+                    action()
+                    true
+                }
             }
-        }
+        timers[key] = job
+        pendingStarts += job
     }
+
+    // Jobs armed inside [mutate] under [lock], drained and started immediately after releasing [lock].
+    private val pendingStarts = mutableListOf<Job>()
 
     /**
      * Apply [change] to [entries] and publish the difference in the visible view.
@@ -170,25 +226,39 @@ internal class ServiceRegistry(
      * reports [retiredReason] (`Retired` for a retention timer, the caller's
      * reason for [clear]).
      */
-    private inline fun mutate(retiredReason: ServiceChange.Removed.Reason?, change: () -> Unit) {
-        synchronized(lock) {
-            val before = services.value
-            change()
-            val after = visible()
-            if (after == before) return
-            services.value = after
-            for ((key, old) in before) {
-                if (key in after) continue
-                val entry = entries[key]
-                val reason = entry?.cause ?: retiredReason ?: ServiceChange.Removed.Reason.Lost
-                changes.tryEmit(ServiceChange.Removed(entry?.service ?: old, reason))
+    private inline fun mutate(retiredReason: ServiceChange.Removed.Reason?, change: () -> Boolean) {
+        val toStart =
+            synchronized(lock) {
+                val changed = change()
+                val starts =
+                    if (pendingStarts.isEmpty()) {
+                        emptyList()
+                    } else {
+                        pendingStarts.toList().also { pendingStarts.clear() }
+                    }
+                if (changed) publishDiffLocked(retiredReason)
+                starts
             }
-            for ((key, service) in after) {
-                val old = before[key]
-                when {
-                    old == null -> changes.tryEmit(ServiceChange.Found(service))
-                    old != service -> changes.tryEmit(ServiceChange.Updated(service, old))
-                }
+        toStart.forEach { it.start() }
+    }
+
+    /** Publish any change in the visible view; must be called with [lock] held. */
+    private fun publishDiffLocked(retiredReason: ServiceChange.Removed.Reason?) {
+        val before = services.value
+        val after = visible()
+        if (after == before) return
+        services.value = after
+        for ((key, old) in before) {
+            if (key in after) continue
+            val entry = entries[key]
+            val reason = entry?.cause ?: retiredReason ?: ServiceChange.Removed.Reason.Lost
+            changes.tryEmit(ServiceChange.Removed(entry?.service ?: old, reason))
+        }
+        for ((key, service) in after) {
+            val old = before[key]
+            when {
+                old == null -> changes.tryEmit(ServiceChange.Found(service))
+                old != service -> changes.tryEmit(ServiceChange.Updated(service, old))
             }
         }
     }
@@ -204,5 +274,6 @@ internal class ServiceRegistry(
         // Generous: a busy LAN resolves a few dozen services in a burst, and a
         // slow collector should lose the oldest deltas, never block a backend.
         const val CHANGE_BUFFER = 256
+        val DEVICE_ADDRESS_CACHE_TTL = 5.seconds
     }
 }

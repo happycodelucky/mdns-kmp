@@ -7,6 +7,7 @@
  */
 package com.happycodelucky.mdns.browser.internal.querier
 
+import com.happycodelucky.mdns.internal.dns.CLASS_IN
 import com.happycodelucky.mdns.internal.dns.DnsName
 import com.happycodelucky.mdns.internal.dns.DnsQuestion
 import com.happycodelucky.mdns.internal.dns.DnsRecord
@@ -58,32 +59,52 @@ internal class RecordCache {
      *   should re-derive its services.
      */
     fun ingest(records: List<DnsRecord>, now: Duration): Boolean {
-        var added = false
-        // §10.2: apply cache-flush once per (name, type) per packet, before
-        // inserting, so records from this same packet never flush each other.
+        val cacheable = records.filter { it.type != DnsType.OPT && it.recordClass == CLASS_IN }
+        applyCacheFlush(cacheable, now)
+        var changed = false
+        for (record in cacheable) {
+            if (ingestRecord(record, now)) changed = true
+        }
+        return changed
+    }
+
+    // §10.2: apply cache-flush once per (name, type) per packet, before
+    // inserting, so records from this same packet never flush each other or
+    // existing records being renewed by this packet.
+    private fun applyCacheFlush(records: List<DnsRecord>, now: Duration) {
+        val incomingKeys = records.filter { it.ttlSeconds > 0 }.mapTo(HashSet()) { Key(it.name, it.type, it.data) }
         records
             .filter { it.cacheFlush && it.ttlSeconds > 0 }
             .map { it.name to it.type }
             .distinct()
             .forEach { (name, type) ->
-                entries.values
+                entries.entries
+                    .filter { it.key !in incomingKeys }
+                    .map { it.value }
                     .filter { it.record.name == name && it.record.type == type && now - it.receivedAt > FLUSH_GRACE }
                     .forEach { it.expiresAt = minOf(it.expiresAt, now + FLUSH_GRACE) }
             }
-        for (record in records) {
-            val key = Key(record.name, record.type, record.data)
-            val existing = entries[key]
-            if (record.ttlSeconds == 0L) {
-                existing?.let {
-                    it.goodbye = true
-                    it.expiresAt = minOf(it.expiresAt, now + GOODBYE_GRACE)
-                }
-                continue
+    }
+
+    private fun ingestRecord(record: DnsRecord, now: Duration): Boolean {
+        val key = Key(record.name, record.type, record.data)
+        val existing = entries[key]
+        return if (record.ttlSeconds == 0L) {
+            if (existing != null) {
+                existing.goodbye = true
+                existing.expiresAt = minOf(existing.expiresAt, now + GOODBYE_GRACE)
             }
-            if (existing == null) added = true
+            false
+        } else {
+            if (existing == null && entries.size >= MAX_ENTRIES) {
+                entries.entries
+                    .minByOrNull { it.value.expiresAt }
+                    ?.key
+                    ?.let(entries::remove)
+            }
             entries[key] = Entry(record = record, receivedAt = now, expiresAt = now + record.ttlSeconds.seconds)
+            existing == null
         }
-        return added
     }
 
     /** Remove every record whose time is up. */
@@ -160,5 +181,6 @@ internal class RecordCache {
         val GOODBYE_GRACE = 1.seconds
         val FLUSH_GRACE = 1.seconds
         val REFRESH_POINTS = doubleArrayOf(0.80, 0.85, 0.90, 0.95)
+        const val MAX_ENTRIES = 4_096
     }
 }

@@ -48,6 +48,8 @@ internal fun decodeMessage(bytes: ByteArray): DnsMessage {
         answers = List(an) { reader.record() },
         authorities = List(ns) { reader.record() },
         additionals = List(ar) { reader.record() },
+        opcode = (flags ushr 11) and 0xF,
+        rcode = flags and 0xF,
     )
 }
 
@@ -136,12 +138,14 @@ private class DnsReader(private val bytes: ByteArray) {
         // Skip anything the typed decode didn't consume (or reject an rdata that lied about its length).
         if (pos > end) throw DnsFormatException("rdata of type $type overran its declared length")
         pos = end
+        val recordClass = klass and CLASS_MASK
         return DnsRecord(
             name = name,
             type = type,
             ttlSeconds = ttl,
             data = data,
-            cacheFlush = klass and TOP_BIT != 0 && (klass and CLASS_MASK) == CLASS_IN,
+            cacheFlush = klass and TOP_BIT != 0 && recordClass == CLASS_IN,
+            recordClass = recordClass,
         )
     }
 
@@ -177,7 +181,8 @@ private class DnsReader(private val bytes: ByteArray) {
                     val start = cursor + 1
                     if (start + len > bytes.size) throw DnsFormatException("label overruns packet")
                     length += len + 1
-                    if (length > MAX_NAME_LENGTH) throw DnsFormatException("name longer than $MAX_NAME_LENGTH bytes")
+                    // Reserve 1 byte for the terminating root 0x00 label (RFC 1035 §2.3.4).
+                    if (length >= MAX_NAME_LENGTH) throw DnsFormatException("name longer than $MAX_NAME_LENGTH bytes")
                     labels += bytes.decodeToString(start, start + len)
                     cursor = start + len
                 }

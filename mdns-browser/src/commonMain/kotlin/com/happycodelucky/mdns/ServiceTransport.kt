@@ -25,8 +25,8 @@ public sealed class ServiceTransport(label: String) {
             bare.isNotEmpty() && bare.length < MAX_LABEL_LENGTH,
         ) { "Transport label must be 1–${MAX_LABEL_LENGTH - 1} characters: '$label'" }
         require(
-            bare.all { it.isLetterOrDigit() || it == '-' },
-        ) { "Transport label may contain only letters, digits, and hyphens: '$label'" }
+            bare.all { it in 'a'..'z' || it in 'A'..'Z' || it in '0'..'9' || it == '-' },
+        ) { "Transport label may contain only ASCII letters, digits, and hyphens: '$label'" }
     }
 
     /** `_tcp` — every service whose protocol runs over TCP. */

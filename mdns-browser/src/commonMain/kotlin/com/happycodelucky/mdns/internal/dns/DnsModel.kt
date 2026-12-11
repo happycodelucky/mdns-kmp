@@ -16,6 +16,7 @@ internal object DnsType {
     const val TXT = 16
     const val AAAA = 28
     const val SRV = 33
+    const val OPT = 41
     const val NSEC = 47
 }
 
@@ -72,6 +73,8 @@ internal data class DnsRecord(
     val data: RData,
     /** RFC 6762 §10.2: this record replaces every older record of the same name and type. */
     val cacheFlush: Boolean = false,
+    /** DNS class with the cache-flush bit masked off (normally [CLASS_IN]). */
+    val recordClass: Int = CLASS_IN,
 )
 
 /** Record data, decoded for the types DNS-SD needs. */
@@ -112,6 +115,8 @@ internal data class DnsMessage(
     val authorities: List<DnsRecord> = emptyList(),
     val additionals: List<DnsRecord> = emptyList(),
     val id: Int = 0,
+    val opcode: Int = 0,
+    val rcode: Int = 0,
 ) {
     /** Every record in the message; mDNS caches answer and additional records alike. */
     val records: List<DnsRecord> get() = answers + authorities + additionals

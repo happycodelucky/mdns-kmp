@@ -41,7 +41,12 @@ class ServiceRegistryTest {
         retention: Duration? = 30.minutes,
         excludeThisDevice: Boolean = false,
         thisDevice: () -> Set<String> = { setOf("127.0.0.1", "192.168.4.10", "fe80::aaaa") },
-    ) = ServiceRegistry(MdnsBrowserOptions(minimum, grace, retention, excludeThisDevice), backgroundScope, thisDevice)
+    ) = ServiceRegistry(
+        MdnsBrowserOptions(minimum, grace, retention, excludeThisDevice),
+        backgroundScope,
+        thisDevice,
+        testScheduler.timeSource,
+    )
 
     private fun TestScope.advance(by: Duration) {
         advanceTimeBy(by)
@@ -244,5 +249,26 @@ class ServiceRegistryTest {
                 registry.seen(appleTv.copy(addresses = listOf("192.168.4.10")))
                 assertEquals(ServiceChange.Removed(appleTv, Reason.Lost), awaitItem())
             }
+        }
+
+    @Test
+    fun excludeThisDeviceCachesInterfaceLookupAcrossBurstSightings() =
+        runTest {
+            var probes = 0
+            val registry =
+                registry(
+                    excludeThisDevice = true,
+                    thisDevice = {
+                        probes++
+                        setOf("192.168.4.10")
+                    },
+                )
+            repeat(20) { i -> registry.seen(appleTv.copy(name = "Device-$i")) }
+            assertEquals(1, probes)
+
+            // Past the 5s cache TTL, a fresh lookup occurs.
+            advance(6.seconds)
+            registry.seen(appleTv.copy(name = "Device-21"))
+            assertEquals(2, probes)
         }
 }
