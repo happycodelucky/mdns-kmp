@@ -54,4 +54,50 @@ class FakeMdnsBrowserTest {
             fake.browse(setOf(airplay))
             assertEquals(setOf(airplay), fake.browsedTypes.value)
         }
+
+    @Test
+    fun clearServicesEmitsClearedAndEmptiesRegistry() =
+        runTest {
+            val fake = FakeMdnsBrowser()
+            fake.found(appleTv)
+            fake.changes.test {
+                fake.clearServices()
+                val removed = assertIs<ServiceChange.Removed>(awaitItem())
+                assertEquals(ServiceChange.Removed.Reason.Cleared, removed.reason)
+                assertEquals(appleTv, removed.service)
+            }
+            assertTrue(fake.services.value.isEmpty())
+        }
+
+    @Test
+    fun failDeliversOnErrorsFlow() =
+        runTest {
+            val fake = FakeMdnsBrowser()
+            fake.errors.test {
+                fake.fail(MdnsError.PermissionDenied("denied"))
+                assertIs<MdnsError.PermissionDenied>(awaitItem())
+            }
+        }
+
+    @Test
+    fun closeStopsBrowsingAndRejectsFutureBrowse() =
+        runTest {
+            val fake = FakeMdnsBrowser()
+            fake.browse(setOf(airplay))
+            fake.close()
+            assertTrue(fake.isClosed)
+            assertTrue(fake.browsedTypes.value.isEmpty())
+            assertFailsWith<IllegalStateException> { fake.browse(setOf(airplay)) }
+        }
+
+    @Test
+    fun removeUnknownServiceIsNoOpAndLargeBurstsDoNotSuspend() =
+        runTest {
+            val fake = FakeMdnsBrowser()
+            fake.remove(appleTv)
+            repeat(100) { i ->
+                fake.found(appleTv.copy(name = "Device-$i"))
+            }
+            assertEquals(100, fake.services.value.size)
+        }
 }

@@ -25,7 +25,7 @@ kotlin {
             // the public `:mdns-browser` types transitively — they will assert against them.
             api(project(":mdns-browser"))
 
-            implementation(libs.kotlinx.coroutines.core)
+            api(libs.kotlinx.coroutines.core)
             implementation(libs.kotlinx.atomicfu)
         }
 

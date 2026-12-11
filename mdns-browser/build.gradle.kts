@@ -35,7 +35,8 @@ kotlin {
             // module that doesn't log — like `:mdns-browser-testing` — carries no logger.
             // Drop it if your library doesn't log.
             implementation(libs.kermit)
-            implementation(libs.kotlinx.coroutines.core)
+            // `api`: MdnsBrowser exposes StateFlow and SharedFlow in its public API.
+            api(libs.kotlinx.coroutines.core)
             implementation(libs.kotlinx.atomicfu)
         }
 
