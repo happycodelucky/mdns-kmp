@@ -1,0 +1,174 @@
+# Template sync state — maintained with the paul-template-sync skill.
+#
+# last_synced is the template commit this repo has been reconciled against: every template
+# change up to it was adopted, adapted, or deliberately skipped (see [[decision]] / [[ignore]]).
+# Advance it only with `template_sync.py record`, in the same PR that lands the sync.
+
+[template]
+repo = "https://github.com/happycodelucky/kmp-template"
+branch = "main"
+last_synced = "bf9d84ff22b163202d8de7746be8cd87de84f73a"
+last_synced_date = "2026-12-12"
+
+# Render map: how template paths and text read in this repo. Generated from the template's
+# scripts/init.sh rules and tailored for mdns-kmp's split module names (:mdns-browser /
+# :mdns-browser-testing). Replacements are literal and applied in order; path rules are
+# regexes applied in order.
+[render]
+name = "mdns"
+display_name = "mDNS"
+framework = "MdnsKit"
+group = "com.happycodelucky"
+org = "happycodelucky"
+repo_name = "mdns-kmp"
+
+[[render.replace]]
+from = "github.com/happycodelucky/__PROJECT_NAME__"
+to = "github.com/happycodelucky/mdns-kmp"
+
+[[render.replace]]
+from = "__PROJECT_NAME__"
+to = "mdns"
+
+[[render.replace]]
+from = "__DISPLAY_NAME__"
+to = "mDNS"
+
+[[render.replace]]
+from = "__FRAMEWORK__"
+to = "MdnsKit"
+
+[[render.replace]]
+from = "template.kmp-library"
+to = "mdns.kmp-library"
+
+[[render.replace]]
+from = "template.publish"
+to = "mdns.publish"
+
+[[render.replace]]
+from = "LIBRARY_VERSION"
+to = "MDNS_VERSION"
+
+[[render.replace]]
+from = "com.happycodelucky.src.testing"
+to = "com.happycodelucky.mdns.testing"
+
+[[render.replace]]
+from = "com.happycodelucky.src.example"
+to = "com.happycodelucky.mdns.example"
+
+[[render.replace]]
+from = "com.happycodelucky.src.cli"
+to = "com.happycodelucky.mdns.cli"
+
+[[render.replace]]
+from = "com.happycodelucky.src"
+to = "com.happycodelucky.mdns"
+
+[[render.replace]]
+from = "build:src"
+to = "build@@SRCTASK@@"
+
+[[render.replace]]
+from = ":src-testing"
+to = ":mdns-browser-testing"
+
+[[render.replace]]
+from = ":src"
+to = ":mdns-browser"
+
+[[render.replace]]
+from = "build@@SRCTASK@@"
+to = "build:src"
+
+[[render.replace]]
+from = "assembleSrcXCFramework"
+to = "assembleMdnsKitXCFramework"
+
+[[render.replace]]
+from = "src-testing/build"
+to = "mdns-browser-testing/build"
+
+[[render.replace]]
+from = "src-testing/api"
+to = "mdns-browser-testing/api"
+
+[[render.replace]]
+from = "src/build"
+to = "mdns-browser/build"
+
+[[render.replace]]
+from = "src/api"
+to = "mdns-browser/api"
+
+[[render.replace]]
+from = "if-no-files-found: warn"
+to = "if-no-files-found: error"
+
+[[render.path]]
+from = "^src-testing/"
+to = "mdns-browser-testing/"
+
+[[render.path]]
+from = "^src/"
+to = "mdns-browser/"
+
+[[render.path]]
+from = "/com/happycodelucky/src(/|$)"
+to = "/com/happycodelucky/mdns\\1"
+
+[[render.path]]
+from = "^gradle/plugins/src/main/kotlin/template\\."
+to = "gradle/plugins/src/main/kotlin/mdns."
+
+# Standing decisions: template paths this repo deliberately does not carry.
+[[ignore]]
+path = "TEMPLATE.md"
+reason = "Template scaffolding, removed at render."
+
+[[ignore]]
+path = "scripts/init.sh"
+reason = "Template scaffolding, removed at render."
+
+[[ignore]]
+path = "scripts/template-manifest.txt"
+reason = "Template scaffolding, removed at render."
+
+# Per-change decisions (append one per template change triaged; `deferred` resurfaces in
+# `status`). status: adopted | adapted | skipped | deferred.
+
+[[decision]]
+change = "3d7c12c — fix stale apiCheck/apiDump comments"
+status = "adopted"
+reason = "Updated stale apiCheck/apiDump comments in mise.toml and mdns.kmp-library.gradle.kts to api:check/api:dump."
+
+[[decision]]
+change = "bf9d84f — add .github/dependabot.yml (gradle, github-actions, pip)"
+status = "adopted"
+reason = "Added weekly Dependabot config ignoring Kotlin (SKIE-paired) and Compose BOM (compileSdk floor), plus Dependabot note in changeset.yml."
+
+[[decision]]
+change = "bf9d84f — bump jdx/mise-action v4 -> v5"
+status = "adopted"
+reason = "Updated jdx/mise-action to v5 across ci.yml, docs.yml, and release.yml."
+
+[[decision]]
+change = "bf9d84f — bump docs/requirements.txt (mkdocs-material 9.8.2, pymdown-extensions 13.1.2, mkdocs-llmstxt 0.5.1)"
+status = "adopted"
+reason = "Updated docs/requirements.txt to the latest stable versions."
+
+[[decision]]
+change = "bf9d84f — prune ben-manes-versions, version-catalog-update, dependency-analysis, and unused material-icons-extended"
+status = "adapted"
+reason = "Removed ben-manes, VCU, DAGP, and unused material-icons-extended from build.gradle.kts, libs.versions.toml, mise.toml, ci.yml, CONTRIBUTING.md, and CLAUDE.md. Kept kotlinx-coroutines-android because mdns-browser/build.gradle.kts uses it."
+
+[[decision]]
+change = "bf9d84f — Gradle 9.9.4, Dokka 2.3.1, ktlint 15.0.1/2.0.0, Kermit 2.2.1 toolchain/library bumps"
+status = "deferred"
+reason = "Toolchain and dependency version bumps stay in a dedicated paul-update-repo pass."
+
+[[decision]]
+change = "648305a, 78c46db, e511990, 4c1898b, 924783a, d385a6f, b076450, 991246b — Dependabot action bumps and template scaffolding"
+status = "skipped"
+reason = "Already at actions/checkout@v7, upload-artifact@v7, setup-gradle@v6, upload-pages-artifact@v5, configure-pages@v6, deploy-pages@v5, mise temurin-21; template-only init.sh/manifest edits do not apply downstream."
