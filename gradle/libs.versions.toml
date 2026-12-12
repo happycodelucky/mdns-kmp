@@ -32,7 +32,7 @@
 # gap closes when SKIE unlocks 2.4.20 (supported up to Gradle 9.7.0).
 kotlin = "2.4.10"
 # com.android.kotlin.multiplatform.library variant. AGP 9.4 supports up to API 37.
-agp = "9.4.1"
+agp = "9.5.3"
 # Latest release; 0.10.14 added Kotlin 2.4.10 support (changelog 2026-07-27).
 skie = "0.10.14"
 # XCFramework → GitHub Release asset → SPM (CLAUDE.md §8).
