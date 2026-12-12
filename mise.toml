@@ -126,8 +126,8 @@ run = "./gradlew :mdns-browser:ktlintFormat :mdns-browser-testing:ktlintFormat"
 
 # --- public API / ABI ------------------------------------------------------
 # The committed dumps under <module>/api/ are the reference for the public
-# surface. `apiCheck` runs as part of `check` (and CI) — it fails if the public
-# API changed without a deliberate `apiDump`. Review the api/ diff like any other
+# surface. `api:check` runs as part of `check` (and CI) — it fails if the public
+# API changed without a deliberate `api:dump`. Review the api/ diff like any other
 # code change.
 
 [tasks."api:check"]
@@ -139,10 +139,6 @@ description = "Regenerate the committed public API/ABI dump after an INTENTIONAL
 run = "./gradlew :mdns-browser:updateKotlinAbi :mdns-browser-testing:updateKotlinAbi"
 
 # --- build health ----------------------------------------------------------
-
-[tasks."dependencies:analyze"]
-description = "Dependency hygiene: unused deps, api-vs-implementation misuse, undeclared transitives (dependency-analysis)."
-run = "./gradlew buildHealth"
 
 [tasks."build:profile"]
 description = "Profile a real build — per-task timings, configuration time, dependency resolution (local HTML report)."
@@ -301,31 +297,6 @@ VERSION="{{option(name='version')}}"
 [ -n "$VERSION" ] && ARGS="$ARGS --version $VERSION"
 sh scripts/release.sh $ARGS
 '''
-
-# --- dependencies ----------------------------------------------------------
-# Nothing bumps dependencies automatically: run these, review the diff, open a PR.
-
-[tasks."dependencies:outdated"]
-description = "List dependencies with newer STABLE versions (ben-manes gradle-versions-plugin)."
-# Stable-only (no alpha/beta/rc/snapshot) is enforced by the `stableVersion`
-# predicate in build.gradle.kts (CLAUDE.md §3) — wired into this task's
-# rejectVersionIf and into dependencies:update's versionSelector alike.
-# --no-parallel: dependencyUpdates resolves every configuration across all
-# projects, which Gradle forbids under org.gradle.parallel=true (set in
-# gradle.properties). The flag overrides it for this invocation only.
-run = "./gradlew dependencyUpdates --no-parallel"
-
-[tasks."dependencies:update"]
-description = "Rewrite gradle/libs.versions.toml to the latest STABLE versions, then review the diff (version-catalog-update)."
-# Stable-only is enforced by the `stableVersion` predicate in build.gradle.kts
-# (CLAUDE.md §3), passed to version-catalog-update's `versionSelector` — the same
-# predicate dependencies:outdated uses, so pre-releases never reach the catalog.
-# Not truly interactive: it rewrites the catalog; review with `git diff
-# gradle/libs.versions.toml` and accept or revert. A new Kotlin passes the
-# stable filter (2.4.20 is "stable"), but Kotlin is bound above by SKIE — a
-# MANUAL, SKIE-paired change — so the `kotlin` ref is VCU-pinned in the root
-# build script: this task never writes it.
-run = "./gradlew versionCatalogUpdate"
 
 # --- aggregates ------------------------------------------------------------
 
