@@ -74,7 +74,7 @@ kotlinx-atomicfu = "0.33.0"
 # --- Logging ----------------------------------------------------------------
 # Kermit — multiplatform logging, an `implementation` dependency of the library
 # module that logs (CLAUDE.md §5). Not injected by the convention plugin.
-kermit = "2.2.0"
+kermit = "2.2.1"
 
 # --- Android application Context --------------------------------------------
 # appcontext — shared Android application Context holder backed by a single
