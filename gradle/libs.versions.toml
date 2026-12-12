@@ -38,7 +38,7 @@ skie = "0.10.14"
 # XCFramework → GitHub Release asset → SPM (CLAUDE.md §8).
 kmmbridge = "1.2.1"
 # Kotlin API doc generator; Dokka v2 task layout.
-dokka = "2.2.0"
+dokka = "2.3.1"
 # vanniktech's gradle-maven-publish-plugin — publishes signed artifacts to the
 # Sonatype Central Portal (central.sonatype.com). Pins the JDK17 / Gradle 9 /
 # AGP 9 floor and supports com.android.kotlin.multiplatform.library publications.
