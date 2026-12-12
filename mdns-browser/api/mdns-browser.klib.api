@@ -100,8 +100,10 @@ sealed interface com.happycodelucky.mdns/ServiceChange { // com.happycodelucky.m
 }
 
 final class com.happycodelucky.mdns.browser/MdnsBrowserOptions { // com.happycodelucky.mdns.browser/MdnsBrowserOptions|null[0]
-    constructor <init>(com.happycodelucky.mdns/Availability = ..., kotlin.time/Duration = ..., kotlin.time/Duration? = ..., kotlin/Boolean = ...) // com.happycodelucky.mdns.browser/MdnsBrowserOptions.<init>|<init>(com.happycodelucky.mdns.Availability;kotlin.time.Duration;kotlin.time.Duration?;kotlin.Boolean){}[0]
+    constructor <init>(com.happycodelucky.mdns/Availability = ..., kotlin.time/Duration = ..., kotlin.time/Duration? = ..., kotlin/Boolean = ..., kotlin/String? = ...) // com.happycodelucky.mdns.browser/MdnsBrowserOptions.<init>|<init>(com.happycodelucky.mdns.Availability;kotlin.time.Duration;kotlin.time.Duration?;kotlin.Boolean;kotlin.String?){}[0]
 
+    final val bindInterface // com.happycodelucky.mdns.browser/MdnsBrowserOptions.bindInterface|{}bindInterface[0]
+        final fun <get-bindInterface>(): kotlin/String? // com.happycodelucky.mdns.browser/MdnsBrowserOptions.bindInterface.<get-bindInterface>|<get-bindInterface>(){}[0]
     final val excludeThisDevice // com.happycodelucky.mdns.browser/MdnsBrowserOptions.excludeThisDevice|{}excludeThisDevice[0]
         final fun <get-excludeThisDevice>(): kotlin/Boolean // com.happycodelucky.mdns.browser/MdnsBrowserOptions.excludeThisDevice.<get-excludeThisDevice>|<get-excludeThisDevice>(){}[0]
     final val grace // com.happycodelucky.mdns.browser/MdnsBrowserOptions.grace|{}grace[0]
@@ -111,6 +113,8 @@ final class com.happycodelucky.mdns.browser/MdnsBrowserOptions { // com.happycod
     final val retention // com.happycodelucky.mdns.browser/MdnsBrowserOptions.retention|{}retention[0]
         final fun <get-retention>(): kotlin.time/Duration? // com.happycodelucky.mdns.browser/MdnsBrowserOptions.retention.<get-retention>|<get-retention>(){}[0]
 
+    final fun equals(kotlin/Any?): kotlin/Boolean // com.happycodelucky.mdns.browser/MdnsBrowserOptions.equals|equals(kotlin.Any?){}[0]
+    final fun hashCode(): kotlin/Int // com.happycodelucky.mdns.browser/MdnsBrowserOptions.hashCode|hashCode(){}[0]
     final fun toString(): kotlin/String // com.happycodelucky.mdns.browser/MdnsBrowserOptions.toString|toString(){}[0]
 
     final object Companion { // com.happycodelucky.mdns.browser/MdnsBrowserOptions.Companion|null[0]
@@ -119,7 +123,7 @@ final class com.happycodelucky.mdns.browser/MdnsBrowserOptions { // com.happycod
         final val DEFAULT_RETENTION // com.happycodelucky.mdns.browser/MdnsBrowserOptions.Companion.DEFAULT_RETENTION|{}DEFAULT_RETENTION[0]
             final fun <get-DEFAULT_RETENTION>(): kotlin.time/Duration // com.happycodelucky.mdns.browser/MdnsBrowserOptions.Companion.DEFAULT_RETENTION.<get-DEFAULT_RETENTION>|<get-DEFAULT_RETENTION>(){}[0]
 
-        final fun withSeconds(com.happycodelucky.mdns/Availability = ..., kotlin/Double = ..., kotlin/Double? = ..., kotlin/Boolean = ...): com.happycodelucky.mdns.browser/MdnsBrowserOptions // com.happycodelucky.mdns.browser/MdnsBrowserOptions.Companion.withSeconds|withSeconds(com.happycodelucky.mdns.Availability;kotlin.Double;kotlin.Double?;kotlin.Boolean){}[0]
+        final fun withSeconds(com.happycodelucky.mdns/Availability = ..., kotlin/Double = ..., kotlin/Double? = ..., kotlin/Boolean = ..., kotlin/String? = ...): com.happycodelucky.mdns.browser/MdnsBrowserOptions // com.happycodelucky.mdns.browser/MdnsBrowserOptions.Companion.withSeconds|withSeconds(com.happycodelucky.mdns.Availability;kotlin.Double;kotlin.Double?;kotlin.Boolean;kotlin.String?){}[0]
     }
 }
 
@@ -239,8 +243,9 @@ sealed class com.happycodelucky.mdns/ServiceTransport { // com.happycodelucky.md
 }
 
 final object com.happycodelucky.mdns.browser/Mdns { // com.happycodelucky.mdns.browser/Mdns|null[0]
-    final fun createBrowser(kotlin/String? = ...): com.happycodelucky.mdns.browser/MdnsBrowser // com.happycodelucky.mdns.browser/Mdns.createBrowser|createBrowser(kotlin.String?){}[0]
-    final fun createBrowser(kotlin/String?, com.happycodelucky.mdns.browser/MdnsBrowserOptions): com.happycodelucky.mdns.browser/MdnsBrowser // com.happycodelucky.mdns.browser/Mdns.createBrowser|createBrowser(kotlin.String?;com.happycodelucky.mdns.browser.MdnsBrowserOptions){}[0]
+    final fun createBrowser(): com.happycodelucky.mdns.browser/MdnsBrowser // com.happycodelucky.mdns.browser/Mdns.createBrowser|createBrowser(){}[0]
+    final fun createBrowser(com.happycodelucky.mdns.browser/MdnsBrowserOptions): com.happycodelucky.mdns.browser/MdnsBrowser // com.happycodelucky.mdns.browser/Mdns.createBrowser|createBrowser(com.happycodelucky.mdns.browser.MdnsBrowserOptions){}[0]
 }
 
-final fun com.happycodelucky.mdns.browser/MdnsBrowser(kotlin/String? = ..., com.happycodelucky.mdns.browser/MdnsBrowserOptions = ...): com.happycodelucky.mdns.browser/MdnsBrowser // com.happycodelucky.mdns.browser/MdnsBrowser|MdnsBrowser(kotlin.String?;com.happycodelucky.mdns.browser.MdnsBrowserOptions){}[0]
+final fun com.happycodelucky.mdns.browser/MdnsBrowser(): com.happycodelucky.mdns.browser/MdnsBrowser // com.happycodelucky.mdns.browser/MdnsBrowser|MdnsBrowser(){}[0]
+final fun com.happycodelucky.mdns.browser/MdnsBrowser(com.happycodelucky.mdns.browser/MdnsBrowserOptions): com.happycodelucky.mdns.browser/MdnsBrowser // com.happycodelucky.mdns.browser/MdnsBrowser|MdnsBrowser(com.happycodelucky.mdns.browser.MdnsBrowserOptions){}[0]

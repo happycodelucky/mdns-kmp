@@ -12,9 +12,9 @@ import kotlinx.coroutines.SupervisorJob
 import kotlin.time.TimeSource
 
 @Throws(MdnsError::class)
-public actual fun MdnsBrowser(bindInterface: String?, options: MdnsBrowserOptions): MdnsBrowser =
+public actual fun MdnsBrowser(options: MdnsBrowserOptions): MdnsBrowser =
     QuerierMdnsBrowser(
-        socketFactory = { JvmMdnsSocket(bindInterface) },
+        socketFactory = { JvmMdnsSocket(options.bindInterface) },
         parentScope = CoroutineScope(SupervisorJob() + Dispatchers.Default),
         timeSource = TimeSource.Monotonic,
         options = options,
