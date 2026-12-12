@@ -89,7 +89,7 @@ androidx-compose-bom = "2026.09.00"
 # --- Testing ----------------------------------------------------------------
 turbine = "1.2.1"
 # Kotest — assertions + property engine only; runner is kotlin.test (CLAUDE.md §10).
-kotest = "6.2.5"
+kotest = "6.2.7"
 
 # --- Lint ------------------------------------------------------------------
 # The ktlint tool itself (com.pinterest.ktlint:ktlint-cli), run by the plugin below.
