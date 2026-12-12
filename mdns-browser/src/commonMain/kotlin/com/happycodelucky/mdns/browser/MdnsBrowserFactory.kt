@@ -4,8 +4,9 @@
  * The expect/actual seam is this one function (CLAUDE.md §4). Each actual picks
  * its platform's backend:
  *   Apple:   dns_sd over the system mDNSResponder.
- *   Android: NsdManager. Needs a Context — captured at startup by
- *            MdnsInitializer, or passed to the androidMain `MdnsBrowser(context)`.
+ *   Android: NsdManager. Needs a Context — read from `AppContext.context`
+ *            (`com.happycodelucky.appcontext:appcontext`), or passed explicitly
+ *            to the androidMain `MdnsBrowser(context)`.
  *   JVM:     the built-in querier on a java.net multicast socket.
  */
 package com.happycodelucky.mdns.browser

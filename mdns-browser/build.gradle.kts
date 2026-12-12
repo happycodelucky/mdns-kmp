@@ -51,7 +51,7 @@ kotlin {
 
         androidMain.dependencies {
             implementation(libs.kotlinx.coroutines.android)
-            implementation(libs.androidx.startup.runtime)
+            implementation(libs.appcontext)
         }
 
         // androidHostTest is created by the convention plugin's

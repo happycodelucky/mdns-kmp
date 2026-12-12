@@ -6,9 +6,12 @@ title: Android
 
 The Android backend is `NsdManager`, the platform mDNS service. The library
 manifest contributes the only permission it needs (`INTERNET`, normal
-protection — no runtime prompt) and registers `MdnsInitializer` with
-androidx.startup so `MdnsBrowser()` works without a Context. If your app
-disables `InitializationProvider`, use `MdnsBrowser(context)`.
+protection — no runtime prompt), and the Context-free `MdnsBrowser()`
+factory reads the shared application `Context` from
+`com.happycodelucky.appcontext:appcontext` (`AppContext.context`). If your
+app disables `androidx.startup`'s `InitializationProvider`, call
+`AppContext.install(context)` once in `Application.onCreate()` or use the
+explicit `MdnsBrowser(context)` factory.
 
 No `WifiManager.MulticastLock` is needed: the system service owns the socket.
 Because of that, discovery also works on the emulator.

@@ -49,7 +49,7 @@ import com.happycodelucky.mdns.browser.MdnsBrowser
 import com.happycodelucky.mdns.browser.MdnsBrowserOptions
 
 val browser =
-    MdnsBrowser(   // Android: MdnsBrowser(context), or rely on MdnsInitializer
+    MdnsBrowser(   // Android: MdnsBrowser(context), or rely on AppContext
         options = MdnsBrowserOptions(minimumAvailability = Availability.Stale),
     )
 
@@ -145,7 +145,8 @@ From Swift, build options with `MdnsBrowserOptions.companion.withSeconds(…)`.
   `Info.plist` and add `NSLocalNetworkUsageDescription`; a denied Local Network
   prompt surfaces as `MdnsError.PermissionDenied` on `browser.errors`.
 - **Android:** nothing — the library manifest contributes `INTERNET` and
-  registers `MdnsInitializer`.
+  `MdnsBrowser()` reads the shared application `Context` from `appcontext`
+  (or pass a `Context` explicitly to `MdnsBrowser(context)`).
 - **JVM:** the process binds UDP 5353 shared with the OS responder; a
   multi-homed host browses on every up IPv4 interface (or pass
   `bindInterface = "en0"`).

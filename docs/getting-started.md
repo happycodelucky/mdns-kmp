@@ -55,5 +55,6 @@ address against its network interfaces), so only other devices are listed.
 A service that comes back while it's still remembered arrives as `Updated`
 (its availability rising back to `Available`), never as a second `Found`.
 
-On Android, construct the browser with `MdnsBrowser(context)`, or call
-`MdnsBrowser()` and let the bundled `MdnsInitializer` supply the Context.
+On Android, construct the browser with `MdnsBrowser(context)` to supply an
+explicit `Context`, or call `MdnsBrowser()` to use the shared application
+`Context` from `com.happycodelucky.appcontext:appcontext`.
