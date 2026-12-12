@@ -11,7 +11,8 @@ import kotlinx.cinterop.ExperimentalForeignApi
 import platform.posix.if_nametoindex
 
 @Throws(MdnsError::class)
-public actual fun MdnsBrowser(bindInterface: String?, options: MdnsBrowserOptions): MdnsBrowser {
+public actual fun MdnsBrowser(options: MdnsBrowserOptions): MdnsBrowser {
+    val bindInterface = options.bindInterface
     // 0 is kDNSServiceInterfaceIndexAny: browse every interface.
     val index = bindInterface?.let { if_nametoindex(it) } ?: 0u
     if (bindInterface != null && index == 0u) throw MdnsError.TransportFailed("no network interface named '$bindInterface'")

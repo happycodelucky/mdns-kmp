@@ -56,8 +56,8 @@ struct ContentView: View {
             // services listed through short advertising gaps; they show as
             // stale until they're back or the grace period runs out.
             let options = MdnsBrowserOptions.companion.withSeconds(
-                minimumAvailability: .stale, graceSeconds: 60, retentionSeconds: 1800, excludeThisDevice: true)
-            let browser = try Mdns.shared.createBrowser(bindInterface: nil, options: options)
+                minimumAvailability: .stale, graceSeconds: 60, retentionSeconds: 1800, excludeThisDevice: true, bindInterface: nil)
+            let browser = try Mdns.shared.createBrowser(options: options)
             defer { browser.close() }
             try await browser.browse(types: Self.types, timeout: nil)
             for await snapshot in browser.services {

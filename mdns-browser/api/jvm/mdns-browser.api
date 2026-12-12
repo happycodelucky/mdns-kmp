@@ -161,9 +161,8 @@ public final class com/happycodelucky/mdns/ServiceType$Companion {
 
 public final class com/happycodelucky/mdns/browser/Mdns {
 	public static final field INSTANCE Lcom/happycodelucky/mdns/browser/Mdns;
-	public final fun createBrowser (Ljava/lang/String;)Lcom/happycodelucky/mdns/browser/MdnsBrowser;
-	public final fun createBrowser (Ljava/lang/String;Lcom/happycodelucky/mdns/browser/MdnsBrowserOptions;)Lcom/happycodelucky/mdns/browser/MdnsBrowser;
-	public static synthetic fun createBrowser$default (Lcom/happycodelucky/mdns/browser/Mdns;Ljava/lang/String;ILjava/lang/Object;)Lcom/happycodelucky/mdns/browser/MdnsBrowser;
+	public final fun createBrowser ()Lcom/happycodelucky/mdns/browser/MdnsBrowser;
+	public final fun createBrowser (Lcom/happycodelucky/mdns/browser/MdnsBrowserOptions;)Lcom/happycodelucky/mdns/browser/MdnsBrowser;
 }
 
 public abstract interface class com/happycodelucky/mdns/browser/MdnsBrowser : java/lang/AutoCloseable {
@@ -185,26 +184,32 @@ public final class com/happycodelucky/mdns/browser/MdnsBrowser$DefaultImpls {
 	public static synthetic fun browse-Kx4hsE0$default (Lcom/happycodelucky/mdns/browser/MdnsBrowser;Ljava/util/Set;Lkotlin/time/Duration;Lkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
 }
 
+public final class com/happycodelucky/mdns/browser/MdnsBrowserFactoryKt {
+	public static final fun MdnsBrowser ()Lcom/happycodelucky/mdns/browser/MdnsBrowser;
+}
+
 public final class com/happycodelucky/mdns/browser/MdnsBrowserOptions {
 	public static final field Companion Lcom/happycodelucky/mdns/browser/MdnsBrowserOptions$Companion;
-	public synthetic fun <init> (Lcom/happycodelucky/mdns/Availability;JLkotlin/time/Duration;ZILkotlin/jvm/internal/DefaultConstructorMarker;)V
-	public synthetic fun <init> (Lcom/happycodelucky/mdns/Availability;JLkotlin/time/Duration;ZLkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public synthetic fun <init> (Lcom/happycodelucky/mdns/Availability;JLkotlin/time/Duration;ZLjava/lang/String;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public synthetic fun <init> (Lcom/happycodelucky/mdns/Availability;JLkotlin/time/Duration;ZLjava/lang/String;Lkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getBindInterface ()Ljava/lang/String;
 	public final fun getExcludeThisDevice ()Z
 	public final fun getGrace-UwyO8pc ()J
 	public final fun getMinimumAvailability ()Lcom/happycodelucky/mdns/Availability;
 	public final fun getRetention-FghU774 ()Lkotlin/time/Duration;
+	public fun hashCode ()I
 	public fun toString ()Ljava/lang/String;
 }
 
 public final class com/happycodelucky/mdns/browser/MdnsBrowserOptions$Companion {
 	public final fun getDEFAULT_GRACE-UwyO8pc ()J
 	public final fun getDEFAULT_RETENTION-UwyO8pc ()J
-	public final fun withSeconds (Lcom/happycodelucky/mdns/Availability;DLjava/lang/Double;Z)Lcom/happycodelucky/mdns/browser/MdnsBrowserOptions;
-	public static synthetic fun withSeconds$default (Lcom/happycodelucky/mdns/browser/MdnsBrowserOptions$Companion;Lcom/happycodelucky/mdns/Availability;DLjava/lang/Double;ZILjava/lang/Object;)Lcom/happycodelucky/mdns/browser/MdnsBrowserOptions;
+	public final fun withSeconds (Lcom/happycodelucky/mdns/Availability;DLjava/lang/Double;ZLjava/lang/String;)Lcom/happycodelucky/mdns/browser/MdnsBrowserOptions;
+	public static synthetic fun withSeconds$default (Lcom/happycodelucky/mdns/browser/MdnsBrowserOptions$Companion;Lcom/happycodelucky/mdns/Availability;DLjava/lang/Double;ZLjava/lang/String;ILjava/lang/Object;)Lcom/happycodelucky/mdns/browser/MdnsBrowserOptions;
 }
 
 public final class com/happycodelucky/mdns/browser/MdnsBrowser_jvmKt {
-	public static final fun MdnsBrowser (Ljava/lang/String;Lcom/happycodelucky/mdns/browser/MdnsBrowserOptions;)Lcom/happycodelucky/mdns/browser/MdnsBrowser;
-	public static synthetic fun MdnsBrowser$default (Ljava/lang/String;Lcom/happycodelucky/mdns/browser/MdnsBrowserOptions;ILjava/lang/Object;)Lcom/happycodelucky/mdns/browser/MdnsBrowser;
+	public static final fun MdnsBrowser (Lcom/happycodelucky/mdns/browser/MdnsBrowserOptions;)Lcom/happycodelucky/mdns/browser/MdnsBrowser;
 }
 

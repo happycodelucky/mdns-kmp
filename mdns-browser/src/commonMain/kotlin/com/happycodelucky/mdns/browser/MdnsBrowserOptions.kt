@@ -1,5 +1,5 @@
 /*
- * mdns — how an MdnsBrowser treats services that come and go.
+ * mdns — configuration options for an MdnsBrowser.
  */
 package com.happycodelucky.mdns.browser
 
@@ -10,11 +10,12 @@ import kotlin.time.Duration.Companion.seconds
 import kotlin.time.DurationUnit
 
 /**
- * Availability policy for an [MdnsBrowser].
+ * Configuration for an [MdnsBrowser] — availability policy, local-device
+ * filtering, and optional network interface selection.
  *
  * ```kotlin
  * // A stable device list: keep services through short gaps, show them as stale.
- * MdnsBrowser(options = MdnsBrowserOptions(minimumAvailability = Availability.Stale))
+ * MdnsBrowser(MdnsBrowserOptions(minimumAvailability = Availability.Stale))
  * ```
  *
  * From Swift, use [withSeconds] — `Duration` doesn't bridge to Swift.
@@ -48,15 +49,40 @@ public class MdnsBrowserOptions(
      * of this device's network interfaces (loopback included).
      */
     public val excludeThisDevice: Boolean = false,
+    /**
+     * Optional network interface name (e.g. `en0`) to browse on; `null` browses
+     * on every suitable interface. Honored on Apple and the JVM; ignored on
+     * Android, where the system NSD service chooses the network.
+     */
+    public val bindInterface: String? = null,
 ) {
     init {
         require(!grace.isNegative()) { "grace must not be negative: $grace" }
         require(retention?.isNegative() != true) { "retention must not be negative: $retention" }
     }
 
+    override fun equals(other: Any?): Boolean {
+        if (this === other) return true
+        if (other !is MdnsBrowserOptions) return false
+        return minimumAvailability == other.minimumAvailability &&
+            grace == other.grace &&
+            retention == other.retention &&
+            excludeThisDevice == other.excludeThisDevice &&
+            bindInterface == other.bindInterface
+    }
+
+    override fun hashCode(): Int {
+        var result = minimumAvailability.hashCode()
+        result = 31 * result + grace.hashCode()
+        result = 31 * result + (retention?.hashCode() ?: 0)
+        result = 31 * result + excludeThisDevice.hashCode()
+        result = 31 * result + (bindInterface?.hashCode() ?: 0)
+        return result
+    }
+
     override fun toString(): String =
         "MdnsBrowserOptions(minimumAvailability=$minimumAvailability, grace=$grace, retention=$retention, " +
-            "excludeThisDevice=$excludeThisDevice)"
+            "excludeThisDevice=$excludeThisDevice, bindInterface=$bindInterface)"
 
     public companion object {
         /** Default [grace]: covers typical re-announce intervals and Wi-Fi power-save gaps. */
@@ -69,18 +95,23 @@ public class MdnsBrowserOptions(
          * Build options with plain seconds — the Swift-friendly form.
          *
          * @param retentionSeconds `null` remembers unavailable services until cleared.
+         * @param bindInterface optional network interface name (e.g. `en0`); `null`
+         *   browses on every suitable interface. Honored on Apple and the JVM;
+         *   ignored on Android.
          */
         public fun withSeconds(
             minimumAvailability: Availability = Availability.Available,
             graceSeconds: Double = DEFAULT_GRACE.toDouble(DurationUnit.SECONDS),
             retentionSeconds: Double? = DEFAULT_RETENTION.toDouble(DurationUnit.SECONDS),
             excludeThisDevice: Boolean = false,
+            bindInterface: String? = null,
         ): MdnsBrowserOptions =
             MdnsBrowserOptions(
                 minimumAvailability = minimumAvailability,
                 grace = graceSeconds.seconds,
                 retention = retentionSeconds?.seconds,
                 excludeThisDevice = excludeThisDevice,
+                bindInterface = bindInterface,
             )
     }
 }

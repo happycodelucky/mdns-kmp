@@ -1,11 +1,10 @@
 ---
-title: Adopt appcontext for Android application Context capture
+title: Adopt appcontext and move bindInterface into MdnsBrowserOptions
 change: major
-description: Replace MdnsInitializer with com.happycodelucky.appcontext:appcontext while preserving MdnsBrowser(context)
+description: Replace MdnsInitializer with appcontext and move bindInterface out of the MdnsBrowser factory into MdnsBrowserOptions
 ---
 
-`:mdns-browser` now reads the shared Android application `Context` from `com.happycodelucky.appcontext:appcontext` (`AppContext.context`) instead of shipping its own `androidx.startup` `MdnsInitializer`.
+Two Android/factory API cleanups for `:mdns-browser`:
 
-- **Removed `MdnsInitializer`:** Consumers that previously initialized or referenced `MdnsInitializer` directly should use `AppContextInitializer` or `AppContext.install(context)` from `com.happycodelucky.appcontext:appcontext` instead.
-- **Explicit factory preserved:** `MdnsBrowser(context: Context, options: MdnsBrowserOptions = MdnsBrowserOptions())` remains available unchanged for callers that want to pass a custom `Context`.
-- **Context-free factory unchanged:** `MdnsBrowser()` continues to work without a `Context` argument on Android via `AppContext.context`.
+- **Shared Android `AppContext`:** `:mdns-browser` now reads `AppContext.context` from `com.happycodelucky.appcontext:appcontext` instead of shipping `MdnsInitializer`. Consumers that previously initialized `MdnsInitializer` directly should use `AppContextInitializer` or `AppContext.install(context)`. The explicit `MdnsBrowser(context: Context, options: MdnsBrowserOptions = MdnsBrowserOptions())` factory is preserved unchanged.
+- **`bindInterface` moved to `MdnsBrowserOptions`:** Removed the top-level `bindInterface` parameter from `MdnsBrowser(...)` and `Mdns.createBrowser(...)` and moved it onto `MdnsBrowserOptions.bindInterface` (and `MdnsBrowserOptions.withSeconds(..., bindInterface = ...)`). Callers now use `MdnsBrowser()` / `MdnsBrowser(options)` in Kotlin and `Mdns.shared.createBrowser()` / `Mdns.shared.createBrowser(options:)` in Swift; pass `MdnsBrowserOptions(bindInterface = "en0")` when pinning to a single interface.

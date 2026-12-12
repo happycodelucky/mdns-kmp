@@ -2,7 +2,7 @@
  * mdns — Android MdnsBrowser factories over NsdManager.
  *
  *   MdnsBrowser(context)  — explicit Context.
- *   MdnsBrowser()         — the common expect; reads the shared application
+ *   MdnsBrowser()         — the common factory; reads the shared application
  *                           Context from `AppContext.context`
  *                           (`com.happycodelucky.appcontext:appcontext`).
  */
@@ -16,8 +16,11 @@ import com.happycodelucky.mdns.browser.internal.nsd.NsdMdnsBrowser
 /**
  * Create an [MdnsBrowser] backed by the platform NSD service.
  *
+ * [MdnsBrowserOptions.bindInterface] is ignored on Android: the system NSD
+ * service chooses the network.
+ *
  * @param context any Context; its application Context is used.
- * @param options how services that come and go are reported.
+ * @param options browser configuration.
  */
 public fun MdnsBrowser(context: Context, options: MdnsBrowserOptions = MdnsBrowserOptions()): MdnsBrowser =
     NsdMdnsBrowser(context.applicationContext, options)
@@ -25,8 +28,9 @@ public fun MdnsBrowser(context: Context, options: MdnsBrowserOptions = MdnsBrows
 /**
  * The common factory. Reads the shared application Context from
  * `AppContext.context` (`com.happycodelucky.appcontext:appcontext`).
- * [bindInterface] is ignored: the system NSD service chooses the network.
+ * [MdnsBrowserOptions.bindInterface] is ignored: the system NSD service chooses
+ * the network.
  */
 @Throws(MdnsError::class)
-public actual fun MdnsBrowser(bindInterface: String?, options: MdnsBrowserOptions): MdnsBrowser =
+public actual fun MdnsBrowser(options: MdnsBrowserOptions): MdnsBrowser =
     NsdMdnsBrowser(AppContext.context, options)

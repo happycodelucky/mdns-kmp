@@ -68,8 +68,9 @@ fun main(args: Array<String>) {
             minimumAvailability = minimum,
             graceSeconds = graceSeconds,
             excludeThisDevice = excludeThisDevice,
+            bindInterface = bindInterface,
         )
-    MdnsBrowser(bindInterface, options).use { browser ->
+    MdnsBrowser(options).use { browser ->
         runBlocking {
             browser.changes
                     .onEach { change ->

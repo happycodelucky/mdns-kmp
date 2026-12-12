@@ -92,7 +92,7 @@ Call `browser.close()` when done; `stopBrowse()` stops querying but keeps the li
 Swift (via SKIE):
 
 ```swift
-let browser = try Mdns.shared.createBrowser(bindInterface: nil)
+let browser = try Mdns.shared.createBrowser()
 defer { browser.close() }
 try await browser.browse(types: [ServiceType(name: "_airplay", transport: ServiceTransport.Tcp.shared)], timeout: nil)
 for await services in browser.services {
@@ -149,7 +149,7 @@ From Swift, build options with `MdnsBrowserOptions.companion.withSeconds(…)`.
   (or pass a `Context` explicitly to `MdnsBrowser(context)`).
 - **JVM:** the process binds UDP 5353 shared with the OS responder; a
   multi-homed host browses on every up IPv4 interface (or pass
-  `bindInterface = "en0"`).
+  `MdnsBrowserOptions(bindInterface = "en0")`).
 
 Try it on your LAN: `./gradlew :jvm-cli:run --args="_airplay._tcp --timeout 10"`.
 

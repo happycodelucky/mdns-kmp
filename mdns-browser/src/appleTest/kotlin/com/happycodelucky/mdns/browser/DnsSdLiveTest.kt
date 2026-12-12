@@ -50,7 +50,7 @@ class DnsSdLiveTest {
         if (!enabled) return
         runBlocking {
             val options = MdnsBrowserOptions(excludeThisDevice = true)
-            MdnsBrowser(null, options).use { browser ->
+            MdnsBrowser(options).use { browser ->
                 browser.browse(setOf(ServiceType("_airplay", ServiceTransport.Tcp)))
                 delay(6.seconds)
                 val mine = thisDeviceAddresses()
