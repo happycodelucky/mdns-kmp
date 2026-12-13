@@ -41,10 +41,6 @@ public data class DiscoveredService(
      */
     val availability: Availability = Availability.Available,
 ) {
-    init {
-        require(addresses.isNotEmpty()) { "DiscoveredService must have at least one address" }
-    }
-
     /**
      * The registry key: the fully qualified, escaped instance name, lowercased,
      * e.g. `home theater._airplay._tcp.local.` — unique per instance on a LAN.

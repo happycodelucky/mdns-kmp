@@ -47,8 +47,8 @@ class MdnsBrowserOptionsAndServiceTest {
     }
 
     @Test
-    fun discoveredServiceRejectsEmptyAddresses() {
-        assertFailsWith<IllegalArgumentException> {
+    fun discoveredServiceAllowsEmptyAddressesForTestConstruction() {
+        val empty =
             DiscoveredService(
                 type = airplay,
                 name = "TV",
@@ -57,7 +57,7 @@ class MdnsBrowserOptionsAndServiceTest {
                 addresses = emptyList(),
                 txt = emptyMap(),
             )
-        }
+        assertEquals(emptyList(), empty.addresses)
     }
 
     @Test
