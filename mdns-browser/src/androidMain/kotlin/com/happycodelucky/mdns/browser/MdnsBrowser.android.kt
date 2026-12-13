@@ -32,5 +32,4 @@ public fun MdnsBrowser(context: Context, options: MdnsBrowserOptions = MdnsBrows
  * the network.
  */
 @Throws(MdnsError::class)
-public actual fun MdnsBrowser(options: MdnsBrowserOptions): MdnsBrowser =
-    NsdMdnsBrowser(AppContext.context, options)
+public actual fun MdnsBrowser(options: MdnsBrowserOptions): MdnsBrowser = NsdMdnsBrowser(AppContext.context, options)

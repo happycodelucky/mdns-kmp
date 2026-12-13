@@ -5,9 +5,14 @@ package com.happycodelucky.mdns.browser.internal.querier
 import app.cash.turbine.test
 import com.happycodelucky.mdns.Availability
 import com.happycodelucky.mdns.DiscoveredService
+import com.happycodelucky.mdns.MdnsError
 import com.happycodelucky.mdns.ServiceChange
+import com.happycodelucky.mdns.ServiceTransport
+import com.happycodelucky.mdns.ServiceType
 import com.happycodelucky.mdns.browser.MdnsBrowserOptions
+import com.happycodelucky.mdns.internal.dns.DnsName
 import com.happycodelucky.mdns.internal.dns.DnsQuestion
+import com.happycodelucky.mdns.internal.dns.DnsRecord
 import com.happycodelucky.mdns.internal.dns.DnsType
 import com.happycodelucky.mdns.internal.dns.RData
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -306,6 +311,32 @@ class QuerierMdnsBrowserTest {
         }
 
     @Test
+    fun rebrowsingAfterStopDetectsServicesExpiredWhileStopped() =
+        runTest {
+            val browser = browser()
+            browser.browse(setOf(HomeTheater.type))
+            advance(120.milliseconds)
+            socket.respond(HomeTheater.all())
+            runCurrent()
+            assertEquals(1, browser.services.value.size)
+
+            browser.stopBrowse()
+            // Advance well past SRV/A TTL (120s) while stopped — service stays frozen in the registry.
+            advance(200.seconds)
+            assertEquals(1, browser.services.value.size)
+
+            // Re-browsing the same type detects that the expired service is gone.
+            browser.changes.test {
+                browser.browse(setOf(HomeTheater.type))
+                runCurrent()
+                val removed = assertIs<ServiceChange.Removed>(awaitItem())
+                assertEquals(ServiceChange.Removed.Reason.Expired, removed.reason)
+            }
+            assertTrue(browser.services.value.isEmpty())
+            browser.close()
+        }
+
+    @Test
     fun browseTimeoutStopsQuerying() =
         runTest {
             val browser = browser()
@@ -338,5 +369,171 @@ class QuerierMdnsBrowserTest {
             advance(10.seconds)
             assertFailsWith<IllegalStateException> { browser.browse(setOf(HomeTheater.type)) }
             browser.stopBrowse()
+        }
+
+    @Test
+    fun stopBrowseKeepsServicesPastTtlAndIgnoresLaterAnnouncements() =
+        runTest {
+            val browser = browser()
+            browser.browse(setOf(HomeTheater.type))
+            advance(120.milliseconds)
+            socket.respond(HomeTheater.all())
+            runCurrent()
+            browser.stopBrowse()
+
+            // Advance well past the 120s SRV/A TTL: services must stay frozen
+            // at last-known state (matching Apple dns_sd and Android NsdManager).
+            advance(300.seconds)
+            assertEquals(1, browser.services.value.size)
+
+            // Unsolicited announcements for a second service after stopBrowse
+            // must not mutate the registry either.
+            val otherInstance = HomeTheater.typeName.child("Bedroom")
+            val otherHost = DnsName.of("Bedroom.local.")
+            socket.respond(
+                listOf(
+                    DnsRecord(HomeTheater.typeName, DnsType.PTR, 4500, RData.Ptr(otherInstance)),
+                    DnsRecord(otherInstance, DnsType.SRV, 120, RData.Srv(0, 0, 7000, otherHost)),
+                    DnsRecord(otherInstance, DnsType.TXT, 4500, RData.Txt(emptyList())),
+                    DnsRecord(otherHost, DnsType.A, 120, RData.A("192.168.4.32")),
+                ),
+            )
+            runCurrent()
+            assertEquals(setOf(expected.key), browser.services.value.keys)
+            browser.close()
+        }
+
+    @Test
+    fun hostAddressGoodbyeIsClassifiedAsGoodbyeNotExpired() =
+        runTest {
+            val browser = browser()
+            browser.browse(setOf(HomeTheater.type))
+            runCurrent()
+            socket.respond(HomeTheater.all())
+            runCurrent()
+
+            browser.changes.test {
+                socket.respond(listOf(HomeTheater.a(ttl = 0)))
+                advance(1.seconds)
+                val removed = assertIs<ServiceChange.Removed>(awaitItem())
+                assertEquals(ServiceChange.Removed.Reason.Goodbye, removed.reason)
+            }
+            browser.close()
+        }
+
+    @Test
+    fun browseEmptySetBeforeStartDoesNotOpenSocket() =
+        runTest {
+            var opened = 0
+            val browser =
+                QuerierMdnsBrowser(
+                    socketFactory = {
+                        opened++
+                        socket
+                    },
+                    parentScope = backgroundScope,
+                    timeSource = testScheduler.timeSource,
+                    random = MinimumJitter,
+                )
+            browser.browse(emptySet())
+            assertEquals(0, opened)
+            browser.close()
+            assertFailsWith<IllegalStateException> { browser.browse(emptySet()) }
+        }
+
+    @Test
+    fun newerBrowseReplacesEarlierTimeoutCleanly() =
+        runTest {
+            val browser = browser()
+            browser.browse(setOf(HomeTheater.type), timeout = 2.seconds)
+            advance(1.seconds)
+            // Replace with a longer 10s timeout before the 2s timeout fires.
+            browser.browse(setOf(HomeTheater.type), timeout = 10.seconds)
+            advance(2.seconds)
+            val sentAtThreeSeconds = socket.sent.size
+            // Still browsing at t=3s (past the original 2s timeout).
+            advance(4.seconds)
+            assertTrue(socket.sent.size > sentAtThreeSeconds)
+            // After t=11s (1s + 10s), the new timeout stops querying.
+            advance(5.seconds)
+            val sentAfterNewTimeout = socket.sent.size
+            advance(60.seconds)
+            assertEquals(sentAfterNewTimeout, socket.sent.size)
+            browser.close()
+        }
+
+    @Test
+    fun replacingTypesKeepsOverlapStopsDroppedAndStartsAdded() =
+        runTest {
+            val hap = ServiceType("_hap", ServiceTransport.Tcp)
+            val hapQuestion = DnsQuestion(DnsName.of(hap.qualifiedName), DnsType.PTR)
+            val browser = browser()
+
+            browser.browse(setOf(HomeTheater.type))
+            advance(20.milliseconds)
+            assertEquals(1, socket.questions.count { it == ptrQuestion })
+
+            browser.browse(setOf(hap))
+            advance(20.milliseconds)
+            val airplayCountAfterDrop = socket.questions.count { it == ptrQuestion }
+            assertEquals(1, socket.questions.count { it == hapQuestion })
+
+            advance(5.seconds)
+            assertEquals(airplayCountAfterDrop, socket.questions.count { it == ptrQuestion })
+            assertTrue(socket.questions.count { it == hapQuestion } > 1)
+            browser.close()
+        }
+
+    @Test
+    fun sendFailureReportsOnErrorsFlowAndLoopKeepsRunning() =
+        runTest {
+            val browser = browser()
+            browser.errors.test {
+                socket.nextSendFailure = MdnsError.TransportFailed("network unreachable")
+                browser.browse(setOf(HomeTheater.type))
+                advance(20.milliseconds)
+                assertIs<MdnsError.TransportFailed>(awaitItem())
+
+                // Next scheduled query still goes out and responses still resolve.
+                advance(1.seconds)
+                assertTrue(socket.questions.contains(ptrQuestion))
+                socket.respond(HomeTheater.all())
+                runCurrent()
+                assertEquals(1, browser.services.value.size)
+            }
+            browser.close()
+        }
+
+    @Test
+    fun socketFactoryFailurePropagatesFromBrowse() =
+        runTest {
+            val browser =
+                QuerierMdnsBrowser(
+                    socketFactory = { throw MdnsError.MulticastJoinFailed("no multicast interface") },
+                    parentScope = backgroundScope,
+                    timeSource = testScheduler.timeSource,
+                    random = MinimumJitter,
+                )
+            assertFailsWith<MdnsError.MulticastJoinFailed> { browser.browse(setOf(HomeTheater.type)) }
+            browser.close()
+        }
+
+    @Test
+    fun closeDuringSocketFactoryClosesSocketAndPreventsLeak() =
+        runTest {
+            lateinit var browser: QuerierMdnsBrowser
+            browser =
+                QuerierMdnsBrowser(
+                    socketFactory = {
+                        // Simulate close() racing in before socketFactory() returns.
+                        browser.close()
+                        socket
+                    },
+                    parentScope = backgroundScope,
+                    timeSource = testScheduler.timeSource,
+                    random = MinimumJitter,
+                )
+            assertFailsWith<IllegalStateException> { browser.browse(setOf(HomeTheater.type)) }
+            assertTrue(socket.closed)
         }
 }

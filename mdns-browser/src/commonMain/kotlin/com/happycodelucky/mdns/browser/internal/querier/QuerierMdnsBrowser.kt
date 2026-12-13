@@ -29,13 +29,14 @@ import com.happycodelucky.mdns.internal.dns.DnsType
 import com.happycodelucky.mdns.internal.dns.RData
 import com.happycodelucky.mdns.internal.dns.decodeMessage
 import com.happycodelucky.mdns.internal.dns.encodeMessage
+import kotlinx.atomicfu.locks.SynchronizedObject
+import kotlinx.atomicfu.locks.synchronized
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.cancel
+import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.channels.Channel
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -90,9 +91,10 @@ internal class QuerierMdnsBrowser(
     private val registry = ServiceRegistry(options, scope)
     private val events = Channel<Event>(Channel.UNLIMITED)
     private val startLock = Mutex()
+    private val stateLock = SynchronizedObject()
     private val started = timeSource.markNow()
     private var socket: MdnsSocket? = null
-    private var timeoutJob: Job? = null
+    private var closed = false
 
     // --- Loop-owned state: touched only by the loop coroutine -----------------
     private val cache = RecordCache()
@@ -100,23 +102,29 @@ internal class QuerierMdnsBrowser(
     /** Types being actively queried, with their query schedule. */
     private val queries = LinkedHashMap<ServiceType, QuerySchedule>()
 
-    /** Types whose services the registry reflects: active ones plus any stopped since the last clear. */
-    private val tracked = LinkedHashSet<ServiceType>()
-
     /** Pending resolution of an instance or host, keyed by `DnsName.key`. */
     private val resolves = HashMap<String, ResolveSchedule>()
 
-    /** Instances whose records left through a goodbye, so the registry hears a definite loss. */
-    private val goodbyes = HashSet<String>()
+    /** Instance keys whose records left through a goodbye, so the registry hears a definite loss. */
+    private val goodbyeInstances = HashSet<String>()
 
-    /** Keys resolved at the last reconcile — the services this querier currently vouches for. */
-    private var present: Set<String> = emptySet()
+    /** Host keys whose A/AAAA records left through a goodbye (also definite for services on that host). */
+    private val goodbyeHosts = HashSet<String>()
+
+    /** Keys resolved per active type at the last reconcile — the services this querier currently vouches for. */
+    private val presentByType = HashMap<ServiceType, Set<String>>()
+
+    /** Last known SRV target host key per resolved service key (to attribute A/AAAA goodbyes). */
+    private val serviceHosts = HashMap<String, String>()
+
+    /** Loop-owned browse timeout deadline; eliminates unsynchronized timeoutJob races. */
+    private var browseDeadline: Duration? = null
 
     override val services: StateFlow<Map<String, DiscoveredService>> get() = registry.services
     override val changes: SharedFlow<ServiceChange> get() = registry.changes
 
     override val errors: SharedFlow<MdnsError>
-        field = MutableSharedFlow<MdnsError>(extraBufferCapacity = ERROR_BUFFER)
+        field = MutableSharedFlow<MdnsError>(extraBufferCapacity = ERROR_BUFFER, onBufferOverflow = BufferOverflow.DROP_OLDEST)
 
     private val now: Duration get() = started.elapsedNow()
 
@@ -128,44 +136,49 @@ internal class QuerierMdnsBrowser(
     //
 
     override suspend fun browse(types: Set<ServiceType>, timeout: Duration?) {
+        if (types.isEmpty()) {
+            check(!isClosed) { "MdnsBrowser is closed" }
+            stopBrowse()
+            return
+        }
         startIfNeeded()
-        command { Event.SetTypes(types, it) }
-        timeoutJob?.cancel()
-        timeoutJob =
-            timeout?.let {
-                scope.launch {
-                    delay(it)
-                    events.send(Event.SetTypes(emptySet(), CompletableDeferred()))
-                }
-            }
+        command { Event.SetTypes(types, timeout, it) }
     }
 
     override suspend fun stopBrowse() {
-        timeoutJob?.cancel()
-        // Stopping a closed browser is a no-op: it has already stopped.
-        if (socket != null && job.isActive) command { Event.SetTypes(emptySet(), it) }
+        // Stopping an unstarted or closed browser is a no-op: it has already stopped.
+        if (hasStarted && !isClosed && job.isActive) command { Event.SetTypes(emptySet(), null, it) }
     }
 
     override suspend fun clearServices() {
-        if (socket != null && job.isActive) command { Event.Clear(it) } else registry.clear(ServiceChange.Removed.Reason.Cleared)
+        if (hasStarted && !isClosed && job.isActive) command { Event.Clear(it) } else registry.clear(ServiceChange.Removed.Reason.Cleared)
     }
 
     override fun close() {
         // Cancel only. Closing [events] as well raced the loop: caught between
         // suspension points, its next receive() threw ClosedReceiveChannelException
         // (an uncaught crash) instead of observing the cancellation.
+        val toClose =
+            synchronized(stateLock) {
+                if (closed) return
+                closed = true
+                socket
+            }
         job.cancel()
-        socket?.close()
+        runCatching { toClose?.close() }
     }
 
     //
     // Internals
     //
 
+    private val isClosed: Boolean get() = synchronized(stateLock) { closed }
+    private val hasStarted: Boolean get() = synchronized(stateLock) { socket != null }
+
     private sealed interface Event {
         class Packet(val packet: MdnsPacket) : Event
 
-        class SetTypes(val types: Set<ServiceType>, val done: CompletableDeferred<Unit>) : Event
+        class SetTypes(val types: Set<ServiceType>, val timeout: Duration?, val done: CompletableDeferred<Unit>) : Event
 
         class Clear(val done: CompletableDeferred<Unit>) : Event
     }
@@ -177,12 +190,32 @@ internal class QuerierMdnsBrowser(
     /** Open the socket and start the loop on the first browse. Throws the socket's [MdnsError]. */
     private suspend fun startIfNeeded() {
         startLock.withLock {
-            check(job.isActive) { "MdnsBrowser is closed" }
-            if (socket != null) return
+            check(!isClosed && job.isActive) { "MdnsBrowser is closed" }
+            if (hasStarted) return
             val opened = socketFactory()
-            socket = opened
+            val alreadyClosed =
+                synchronized(stateLock) {
+                    if (closed) {
+                        true
+                    } else {
+                        socket = opened
+                        false
+                    }
+                }
+            if (alreadyClosed) {
+                runCatching { opened.close() }
+                error("MdnsBrowser is closed")
+            }
             scope.launch { opened.incoming.collect { events.send(Event.Packet(it)) } }
-            scope.launch { runLoop(opened) }
+            scope.launch {
+                try {
+                    runLoop(opened)
+                } finally {
+                    // If the loop ever exits unexpectedly, cancel [job] so any
+                    // pending or future command() never deadlocks waiting on it.
+                    job.cancel()
+                }
+            }
         }
     }
 
@@ -193,7 +226,7 @@ internal class QuerierMdnsBrowser(
      * @throws IllegalStateException if the browser is already closed.
      */
     private suspend fun command(build: (CompletableDeferred<Unit>) -> Event) {
-        check(job.isActive) { "MdnsBrowser is closed" }
+        check(!isClosed && job.isActive) { "MdnsBrowser is closed" }
         val done = CompletableDeferred<Unit>()
         val release = job.invokeOnCompletion { done.complete(Unit) }
         try {
@@ -222,23 +255,31 @@ internal class QuerierMdnsBrowser(
             }
 
             is Event.SetTypes -> {
+                val stoppedTypes = queries.keys - event.types
                 queries.keys.retainAll(event.types)
+                // Prune serviceHosts for stopped types so recycled hostnames aren't
+                // misattributed later, while keeping presentByType so re-browsing a type
+                // detects services whose records expired while stopped.
+                for (stopped in stoppedTypes) {
+                    presentByType[stopped]?.forEach(serviceHosts::remove)
+                }
                 for (type in event.types - queries.keys) {
                     // §5.2: delay the first query 20–120 ms so hosts starting
                     // together don't query in lockstep.
                     val jitter = random.nextLong(FIRST_QUERY_JITTER_MS.first, FIRST_QUERY_JITTER_MS.last + 1).milliseconds
                     queries[type] = QuerySchedule(nextAt = now + jitter, interval = config.initialQueryInterval)
                 }
-                tracked += event.types
+                browseDeadline = if (event.types.isEmpty()) null else event.timeout?.let { now + it }
                 event.done.complete(Unit)
             }
 
             is Event.Clear -> {
                 cache.clear()
                 resolves.clear()
-                goodbyes.clear()
-                tracked.retainAll(queries.keys)
-                present = emptySet()
+                goodbyeInstances.clear()
+                goodbyeHosts.clear()
+                presentByType.clear()
+                serviceHosts.clear()
                 registry.clear(ServiceChange.Removed.Reason.Cleared)
                 // Restart the fast cadence so the emptied registry refills promptly.
                 queries.values.forEach {
@@ -262,13 +303,24 @@ internal class QuerierMdnsBrowser(
         if (message?.isResponse == true) cache.ingest(message.records, now)
     }
 
-    /** Expire records, then collect every question that's due now. */
+    /** Expire records, stop browsing if a timeout elapsed, then collect due questions. */
     private fun processDeadlines(): List<Pair<DnsQuestion, List<DnsRecord>>> {
         val at = now
-        // Remember which instances left by goodbye, so their removal says so.
+        val deadline = browseDeadline
+        if (deadline != null && at >= deadline) {
+            for (stopped in queries.keys) {
+                presentByType[stopped]?.forEach(serviceHosts::remove)
+            }
+            queries.clear()
+            browseDeadline = null
+        }
+        // Remember which instances or hosts left by goodbye, so their removal says so.
         cache.expire(at).filter { it.goodbye }.forEach { expired ->
-            val data = expired.record.data
-            goodbyes += if (data is RData.Ptr) data.target.key else expired.record.name.key
+            when (val data = expired.record.data) {
+                is RData.Ptr -> goodbyeInstances += data.target.key
+                is RData.A, is RData.Aaaa -> goodbyeHosts += expired.record.name.key
+                else -> goodbyeInstances += expired.record.name.key
+            }
         }
         val due = browseQueries(at) + resolveQueries(at) + cache.dueRefreshes(at, isInteresting).map { it to emptyList() }
         return due.distinctBy { it.first }
@@ -307,6 +359,7 @@ internal class QuerierMdnsBrowser(
 
     private fun nextWake(): Duration? =
         listOfNotNull(
+            browseDeadline,
             queries.values.minOfOrNull { it.nextAt },
             resolves.values.filter { it.attempt <= config.resolveRetries.size }.minOfOrNull { it.nextAt },
             cache.nextExpiry(),
@@ -325,21 +378,28 @@ internal class QuerierMdnsBrowser(
         }
     }
 
-    /** Re-derive the resolved services from the cache and sync the registry. */
+    /** Re-derive the resolved services for actively browsed types and sync the registry. */
     private fun reconcile() {
-        val resolved = LinkedHashMap<String, DiscoveredService>()
-        for (type in tracked) {
+        for (type in queries.keys) {
+            val resolved = LinkedHashMap<String, DiscoveredService>()
             cache.ptrTargets(type.dnsName).mapNotNull { cache.resolvedService(type, it) }.forEach { resolved[it.key] = it }
+            val previous = presentByType[type].orEmpty()
+            // A goodbye is definite; a lapsed TTL is ambiguous (the device may simply have
+            // missed a refresh), so the registry treats the two differently.
+            for (key in previous - resolved.keys) {
+                val hostKey = serviceHosts.remove(key)
+                val isGoodbye = key in goodbyeInstances || (hostKey != null && hostKey in goodbyeHosts)
+                val cause = if (isGoodbye) ServiceChange.Removed.Reason.Goodbye else ServiceChange.Removed.Reason.Expired
+                registry.lost(key, cause)
+            }
+            for (service in resolved.values) {
+                service.hostname?.let { serviceHosts[service.key] = it.lowercase() }
+                registry.seen(service)
+            }
+            presentByType[type] = resolved.keys
         }
-        // A goodbye is definite; a lapsed TTL is ambiguous (the device may simply have
-        // missed a refresh), so the registry treats the two differently.
-        for (key in present - resolved.keys) {
-            val cause = if (key in goodbyes) ServiceChange.Removed.Reason.Goodbye else ServiceChange.Removed.Reason.Expired
-            registry.lost(key, cause)
-        }
-        resolved.values.forEach(registry::seen)
-        present = resolved.keys
-        goodbyes.clear()
+        goodbyeInstances.clear()
+        goodbyeHosts.clear()
     }
 
     private companion object {

@@ -51,11 +51,13 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.suspendCancellableCoroutine
 import platform.darwin.DNSServiceBrowse
 import platform.darwin.DNSServiceErrorType
 import platform.darwin.DNSServiceFlags
@@ -77,7 +79,6 @@ import platform.posix.getnameinfo
 import platform.posix.sockaddr
 import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
-import kotlin.coroutines.suspendCoroutine
 import kotlin.time.Duration
 
 private const val LOCAL_DOMAIN = "local."
@@ -99,18 +100,19 @@ internal class DnsSdMdnsBrowser(private val interfaceIndex: UInt, options: MdnsB
     private val queue = dispatch_queue_create("com.happycodelucky.mdns.dnssd", null)
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private val registry = ServiceRegistry(options, scope)
-    private var timeoutJob: Job? = null
 
     // --- Queue-owned state ----------------------------------------------------
     private val browses = HashMap<ServiceType, BrowseOperation>()
     private val instances = HashMap<String, Instance>()
+    private var timeoutJob: Job? = null
+    private var browseGeneration = 0L
     private var closed = false
 
     override val services: StateFlow<Map<String, DiscoveredService>> get() = registry.services
     override val changes: SharedFlow<ServiceChange> get() = registry.changes
 
     override val errors: SharedFlow<MdnsError>
-        field = MutableSharedFlow<MdnsError>(extraBufferCapacity = 16)
+        field = MutableSharedFlow<MdnsError>(extraBufferCapacity = 16, onBufferOverflow = BufferOverflow.DROP_OLDEST)
 
     //
     // Public functions
@@ -119,33 +121,43 @@ internal class DnsSdMdnsBrowser(private val interfaceIndex: UInt, options: MdnsB
     override suspend fun browse(types: Set<ServiceType>, timeout: Duration?) {
         onQueue {
             check(!closed) { "MdnsBrowser is closed" }
-            (browses.keys - types).forEach { stopType(it) }
-            for (type in types - browses.keys) {
-                browses[type] = BrowseOperation(type).also { it.start() }
-            }
-        }
-        timeoutJob?.cancel()
-        timeoutJob =
-            timeout?.let {
-                scope.launch {
-                    delay(it)
-                    stopBrowse()
+            val started = mutableListOf<ServiceType>()
+            runCatching {
+                for (type in types - browses.keys) {
+                    val op = BrowseOperation(type)
+                    op.start()
+                    browses[type] = op
+                    started += type
                 }
-            }
+            }.onFailure { started.forEach(::stopType) }.getOrThrow()
+            (browses.keys - types).forEach(::stopType)
+            scheduleTimeoutOnQueue(if (types.isEmpty()) null else timeout)
+        }
     }
 
     override suspend fun stopBrowse() {
-        timeoutJob?.cancel()
-        onQueue { browses.keys.toList().forEach { stopType(it) } }
+        onQueue {
+            scheduleTimeoutOnQueue(null)
+            browses.keys.toList().forEach(::stopType)
+        }
     }
 
     override suspend fun clearServices() {
-        // Instances keep resolving; clearing only the registry would leave them
-        // unable to re-publish an unchanged record, so drop their published state
-        // too. Live operations re-publish on their next callback.
+        // Restart active browse operations after clearing: dns_sd will not
+        // re-deliver resolve/address callbacks for already-resolved, unchanged
+        // services, so restarting is what refills the registry with live ones.
         onQueue {
-            instances.values.forEach { it.published = null }
+            val activeTypes = browses.keys.toList()
+            activeTypes.forEach(::stopType)
             registry.clear(ServiceChange.Removed.Reason.Cleared)
+            if (closed) return@onQueue
+            for (type in activeTypes) {
+                runCatching {
+                    val op = BrowseOperation(type)
+                    op.start()
+                    browses[type] = op
+                }.onFailure { (it as? MdnsError)?.let(errors::tryEmit) }
+            }
         }
     }
 
@@ -154,7 +166,10 @@ internal class DnsSdMdnsBrowser(private val interfaceIndex: UInt, options: MdnsB
         dispatch_async(queue) {
             if (closed) return@dispatch_async
             closed = true
-            browses.keys.toList().forEach { stopType(it) }
+            timeoutJob?.cancel()
+            timeoutJob = null
+            browseGeneration++
+            browses.keys.toList().forEach(::stopType)
         }
     }
 
@@ -164,9 +179,33 @@ internal class DnsSdMdnsBrowser(private val interfaceIndex: UInt, options: MdnsB
 
     /** Run [block] on the dns_sd queue and return its result (or rethrow its failure). */
     private suspend fun <T> onQueue(block: () -> T): T =
-        suspendCoroutine { cont ->
-            dispatch_async(queue) { runCatching(block).fold(cont::resume, cont::resumeWithException) }
+        suspendCancellableCoroutine { cont ->
+            dispatch_async(queue) {
+                if (!cont.isActive) return@dispatch_async
+                runCatching(block).fold(
+                    onSuccess = { if (cont.isActive) cont.resume(it) },
+                    onFailure = { if (cont.isActive) cont.resumeWithException(it) },
+                )
+            }
         }
+
+    /** Replace the active browse timeout; must be called on [queue]. */
+    private fun scheduleTimeoutOnQueue(timeout: Duration?) {
+        timeoutJob?.cancel()
+        val generation = ++browseGeneration
+        timeoutJob =
+            timeout?.let { duration ->
+                scope.launch {
+                    delay(duration)
+                    dispatch_async(queue) {
+                        if (!closed && browseGeneration == generation) {
+                            timeoutJob = null
+                            browses.keys.toList().forEach(::stopType)
+                        }
+                    }
+                }
+            }
+    }
 
     /** Stop browsing [type]; its services stay published until cleared. */
     private fun stopType(type: ServiceType) {
@@ -190,15 +229,19 @@ internal class DnsSdMdnsBrowser(private val interfaceIndex: UInt, options: MdnsB
 
     /** A running `DNSServiceBrowse` for one type. */
     private inner class BrowseOperation(val type: ServiceType) {
-        private val self = StableRef.create(this)
+        private var self: StableRef<BrowseOperation>? = null
         private var ref: DNSServiceRef? = null
 
         /** Start browsing. @throws MdnsError if dns_sd refuses the request. */
         fun start() {
-            ref =
-                startOperation(self, "browse $type") { out ->
-                    DNSServiceBrowse(out, 0u, interfaceIndex, type.toString(), LOCAL_DOMAIN, browseReply, self.asCPointer())
-                }
+            val handle = StableRef.create(this)
+            runCatching {
+                ref =
+                    startOperation("browse $type") { out ->
+                        DNSServiceBrowse(out, 0u, interfaceIndex, type.toString(), LOCAL_DOMAIN, browseReply, handle.asCPointer())
+                    }
+                self = handle
+            }.onFailure { handle.dispose() }.getOrThrow()
         }
 
         fun onReply(flags: DNSServiceFlags, ifIndex: UInt, error: DNSServiceErrorType, name: String, domain: String) {
@@ -230,7 +273,8 @@ internal class DnsSdMdnsBrowser(private val interfaceIndex: UInt, options: MdnsB
         fun cancel() {
             ref?.let(::DNSServiceRefDeallocate)
             ref = null
-            self.dispose()
+            self?.dispose()
+            self = null
         }
     }
 
@@ -239,21 +283,22 @@ internal class DnsSdMdnsBrowser(private val interfaceIndex: UInt, options: MdnsB
         val key = serviceKey(name, type)
         val interfaces = HashSet<UInt>()
         var published: DiscoveredService? = null
-        private val self = StableRef.create(this)
+        private var self: StableRef<Instance>? = StableRef.create(this)
         private var resolveRef: DNSServiceRef? = null
         private var addressRef: DNSServiceRef? = null
         private var host: String? = null
         private var port = 0
         private var txt: Map<String, String>? = null
-        private val addresses = LinkedHashSet<String>()
+        private val addressesByInterface = HashMap<UInt, LinkedHashSet<String>>()
 
         fun resolve(ifIndex: UInt) {
+            val handle = self ?: return
             // Left running: while the operation is live, dns_sd calls back again
             // whenever the SRV or TXT changes.
             resolveRef =
                 runCatching {
-                    startOperation(self, "resolve $name") { out ->
-                        DNSServiceResolve(out, 0u, ifIndex, name, type.toString(), domain, resolveReply, self.asCPointer())
+                    startOperation("resolve $name") { out ->
+                        DNSServiceResolve(out, 0u, ifIndex, name, type.toString(), domain, resolveReply, handle.asCPointer())
                     }
                 }.onFailure { (it as? MdnsError)?.let(errors::tryEmit) }.getOrNull()
         }
@@ -263,16 +308,17 @@ internal class DnsSdMdnsBrowser(private val interfaceIndex: UInt, options: MdnsB
                 report(error, "resolve $name")
                 return
             }
+            val handle = self ?: return
             // dns_sd hands the port over in network byte order.
             port = networkPort.byteSwapped()
             txt = decodeTxtStrings(splitTxtRdata(txtBytes))
-            if (target != host) {
+            if (!target.equals(host, ignoreCase = true)) {
                 host = target
-                addresses.clear()
+                addressesByInterface.clear()
                 addressRef?.let(::DNSServiceRefDeallocate)
                 addressRef =
                     runCatching {
-                        startOperation(self, "addresses of $target") { out ->
+                        startOperation("addresses of $target") { out ->
                             DNSServiceGetAddrInfo(
                                 out,
                                 0u,
@@ -280,7 +326,7 @@ internal class DnsSdMdnsBrowser(private val interfaceIndex: UInt, options: MdnsB
                                 kDNSServiceProtocol_IPv4 or kDNSServiceProtocol_IPv6,
                                 target,
                                 addressReply,
-                                self.asCPointer(),
+                                handle.asCPointer(),
                             )
                         }
                     }.onFailure { (it as? MdnsError)?.let(errors::tryEmit) }.getOrNull()
@@ -288,11 +334,19 @@ internal class DnsSdMdnsBrowser(private val interfaceIndex: UInt, options: MdnsB
             publish()
         }
 
-        fun onAddress(flags: DNSServiceFlags, error: DNSServiceErrorType, address: String?) {
+        fun onAddress(ifIndex: UInt, flags: DNSServiceFlags, error: DNSServiceErrorType, address: String?) {
             // Errors here are usually transient (no AAAA for an IPv4-only host);
             // the service is still published from whatever addresses we have.
             if (error != kDNSServiceErr_NoError || address == null) return
-            if (flags and kDNSServiceFlagsAdd != 0u) addresses += address else addresses -= address
+            if (flags and kDNSServiceFlagsAdd != 0u) {
+                addressesByInterface.getOrPut(ifIndex) { LinkedHashSet() } += address
+            } else {
+                val set = addressesByInterface[ifIndex]
+                if (set != null) {
+                    set -= address
+                    if (set.isEmpty()) addressesByInterface.remove(ifIndex)
+                }
+            }
             publish()
         }
 
@@ -300,8 +354,9 @@ internal class DnsSdMdnsBrowser(private val interfaceIndex: UInt, options: MdnsB
             val host = host
             val txt = txt
             if (host == null || txt == null) return
+            val allAddresses = addressesByInterface.values.flatten().distinct()
             when {
-                addresses.isEmpty() -> {
+                allAddresses.isEmpty() -> {
                     if (published != null) {
                         published = null
                         registry.lost(key, ServiceChange.Removed.Reason.Lost)
@@ -312,7 +367,7 @@ internal class DnsSdMdnsBrowser(private val interfaceIndex: UInt, options: MdnsB
                     // A service on this host resolves to its loopback addresses too;
                     // they mean nothing to anyone else on the LAN, so keep them only
                     // when they're all there is (a service bound to lo0 alone).
-                    val routable = addresses.filterNot(::isLoopback).ifEmpty { addresses.toList() }
+                    val routable = allAddresses.filterNot(::isLoopback).ifEmpty { allAddresses }
                     val ordered = routable.filter { ':' !in it } + routable.filter { ':' in it }
                     val service = DiscoveredService(type, name, host, port, ordered, txt)
                     if (service != published) {
@@ -328,7 +383,8 @@ internal class DnsSdMdnsBrowser(private val interfaceIndex: UInt, options: MdnsB
             addressRef?.let(::DNSServiceRefDeallocate)
             resolveRef = null
             addressRef = null
-            self.dispose()
+            self?.dispose()
+            self = null
         }
     }
 
@@ -337,11 +393,7 @@ internal class DnsSdMdnsBrowser(private val interfaceIndex: UInt, options: MdnsB
      *
      * @throws MdnsError if dns_sd returns an error code.
      */
-    private fun startOperation(
-        owner: StableRef<*>,
-        what: String,
-        create: (CPointer<DNSServiceRefVar>) -> DNSServiceErrorType,
-    ): DNSServiceRef? =
+    private fun startOperation(what: String, create: (CPointer<DNSServiceRefVar>) -> DNSServiceErrorType): DNSServiceRef? =
         memScoped {
             val out = alloc<DNSServiceRefVar>()
             val error = create(out.ptr)
@@ -349,11 +401,15 @@ internal class DnsSdMdnsBrowser(private val interfaceIndex: UInt, options: MdnsB
                 throw if (error == kDNSServiceErr_PolicyDenied) {
                     MdnsError.PermissionDenied(what)
                 } else {
-                    MdnsError.PlatformFailed("$what (owner ${owner.hashCode()})", error)
+                    MdnsError.PlatformFailed(what, error)
                 }
             }
             val ref = out.value
-            DNSServiceSetDispatchQueue(ref, queue)
+            val queueError = DNSServiceSetDispatchQueue(ref, queue)
+            if (queueError != kDNSServiceErr_NoError) {
+                ref?.let(::DNSServiceRefDeallocate)
+                throw MdnsError.PlatformFailed("$what (dispatch queue)", queueError)
+            }
             ref
         }
 
@@ -404,14 +460,14 @@ internal class DnsSdMdnsBrowser(private val interfaceIndex: UInt, options: MdnsB
             staticCFunction {
                 _: DNSServiceRef?,
                 flags: DNSServiceFlags,
-                _: UInt,
+                ifIndex: UInt,
                 error: DNSServiceErrorType,
                 _: CPointer<ByteVar>?,
                 address: CPointer<sockaddr>?,
                 _: UInt,
                 context: COpaquePointer?,
                 ->
-                context?.asStableRef<Instance>()?.get()?.onAddress(flags, error, address?.let(::numericHost))
+                context?.asStableRef<Instance>()?.get()?.onAddress(ifIndex, flags, error, address?.let(::numericHost))
                 Unit
             }
 

@@ -35,6 +35,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.SharedFlow
@@ -42,9 +43,12 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 import java.net.Inet4Address
 import java.net.InetAddress
+import java.util.concurrent.Executor
 import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
+import java.util.concurrent.RejectedExecutionException
 import kotlin.time.Duration
+import kotlin.time.Duration.Companion.seconds
 
 /**
  * [MdnsBrowser] backed by [NsdManager].
@@ -54,11 +58,31 @@ import kotlin.time.Duration
  */
 internal class NsdMdnsBrowser(context: Context, options: MdnsBrowserOptions) : MdnsBrowser {
     private val log = Logger.withTag("mdns")
-    private val nsd = context.getSystemService(Context.NSD_SERVICE) as NsdManager
+    private val nsd =
+        context.getSystemService(Context.NSD_SERVICE) as? NsdManager
+            ?: throw MdnsError.PlatformFailed("Android NsdManager service unavailable", code = -1)
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private val registry = ServiceRegistry(options, scope)
-    private val executor: ExecutorService = Executors.newSingleThreadExecutor { Thread(it, "mdns-nsd").apply { isDaemon = true } }
-    private var timeoutJob: Job? = null
+
+    // Allocated lazily on API 34+ only (pre-34 never registers ServiceInfoCallbacks).
+    private val executorService =
+        lazy {
+            Executors.newSingleThreadExecutor { Thread(it, "mdns-nsd").apply { isDaemon = true } }
+        }
+    private val callbackExecutor: Executor =
+        Executor { command ->
+            val executor =
+                synchronized(lock) {
+                    if (closed) return@Executor
+                    executorService.value
+                }
+            try {
+                executor.execute(command)
+            } catch (_: RejectedExecutionException) {
+                // close() shut the executor down while NsdManager was delivering a
+                // trailing onServiceInfoCallbackUnregistered on its binder thread.
+            }
+        }
 
     // NSD calls back on its own threads; everything below is guarded by [lock].
     private val lock = SynchronizedObject()
@@ -66,13 +90,17 @@ internal class NsdMdnsBrowser(context: Context, options: MdnsBrowserOptions) : M
     private val resolvers = HashMap<String, Resolver>()
     private val legacyQueue = ArrayDeque<LegacyResolve>()
     private var legacyInFlight: LegacyResolve? = null
+    private var legacyTimeoutJob: Job? = null
+    private var legacyRetryJob: Job? = null
+    private var timeoutJob: Job? = null
+    private var browseGeneration = 0L
     private var closed = false
 
     override val services: StateFlow<Map<String, DiscoveredService>> get() = registry.services
     override val changes: SharedFlow<ServiceChange> get() = registry.changes
 
     override val errors: SharedFlow<MdnsError>
-        field = MutableSharedFlow<MdnsError>(extraBufferCapacity = 16)
+        field = MutableSharedFlow<MdnsError>(extraBufferCapacity = 16, onBufferOverflow = BufferOverflow.DROP_OLDEST)
 
     //
     // Public functions
@@ -81,52 +109,92 @@ internal class NsdMdnsBrowser(context: Context, options: MdnsBrowserOptions) : M
     override suspend fun browse(types: Set<ServiceType>, timeout: Duration?) {
         synchronized(lock) {
             check(!closed) { "MdnsBrowser is closed" }
+            val started = mutableListOf<ServiceType>()
+            runCatching {
+                for (type in types - discoveries.keys) {
+                    val discovery = Discovery(type)
+                    discoveries[type] = discovery
+                    runCatching { nsd.discoverServices(type.toString(), NsdManager.PROTOCOL_DNS_SD, discovery) }
+                        .onFailure {
+                            discoveries.remove(type)
+                            throw MdnsError.PlatformFailed("discoverServices($type): ${it.message}", code = -1)
+                        }
+                    started += type
+                }
+            }.onFailure { started.forEach(::stopTypeLocked) }.getOrThrow()
             (discoveries.keys - types).forEach(::stopTypeLocked)
-            for (type in types - discoveries.keys) {
+            scheduleTimeoutLocked(if (types.isEmpty()) null else timeout)
+        }
+    }
+
+    override suspend fun stopBrowse() {
+        synchronized(lock) {
+            scheduleTimeoutLocked(null)
+            discoveries.keys.toList().forEach(::stopTypeLocked)
+        }
+    }
+
+    override suspend fun clearServices() {
+        // Restart active discoveries after clearing: NsdManager won't re-emit
+        // already-resolved services (and pre-API-34 resolveService is one-shot),
+        // so restarting is what refills the registry with still-live services.
+        synchronized(lock) {
+            val activeTypes = discoveries.keys.toList()
+            activeTypes.forEach(::stopTypeLocked)
+            registry.clear(ServiceChange.Removed.Reason.Cleared)
+            if (closed) return
+            for (type in activeTypes) {
                 val discovery = Discovery(type)
                 discoveries[type] = discovery
                 runCatching { nsd.discoverServices(type.toString(), NsdManager.PROTOCOL_DNS_SD, discovery) }
                     .onFailure {
                         discoveries.remove(type)
-                        throw MdnsError.PlatformFailed("discoverServices($type): ${it.message}", code = -1)
+                        report("discoverServices($type): ${it.message}", code = -1)
                     }
             }
-        }
-        timeoutJob?.cancel()
-        timeoutJob =
-            timeout?.let {
-                scope.launch {
-                    delay(it)
-                    stopBrowse()
-                }
-            }
-    }
-
-    override suspend fun stopBrowse() {
-        timeoutJob?.cancel()
-        synchronized(lock) { discoveries.keys.toList().forEach(::stopTypeLocked) }
-    }
-
-    override suspend fun clearServices() {
-        synchronized(lock) {
-            resolvers.values.forEach { it.published = null }
-            registry.clear(ServiceChange.Removed.Reason.Cleared)
         }
     }
 
     override fun close() {
         scope.cancel()
-        synchronized(lock) {
-            if (closed) return
-            closed = true
-            discoveries.keys.toList().forEach(::stopTypeLocked)
-        }
-        executor.shutdown()
+        val executorToShutdown: ExecutorService? =
+            synchronized(lock) {
+                if (closed) return
+                closed = true
+                timeoutJob?.cancel()
+                timeoutJob = null
+                legacyTimeoutJob?.cancel()
+                legacyTimeoutJob = null
+                legacyRetryJob?.cancel()
+                legacyRetryJob = null
+                browseGeneration++
+                discoveries.keys.toList().forEach(::stopTypeLocked)
+                if (executorService.isInitialized()) executorService.value else null
+            }
+        executorToShutdown?.shutdown()
     }
 
     //
     // Internals
     //
+
+    /** Replace the active browse timeout; must be called with [lock] held. */
+    private fun scheduleTimeoutLocked(timeout: Duration?) {
+        timeoutJob?.cancel()
+        val generation = ++browseGeneration
+        timeoutJob =
+            timeout?.let { duration ->
+                scope.launch {
+                    delay(duration)
+                    synchronized(lock) {
+                        if (!closed && browseGeneration == generation) {
+                            timeoutJob = null
+                            discoveries.keys.toList().forEach(::stopTypeLocked)
+                        }
+                    }
+                }
+            }
+    }
 
     private fun stopTypeLocked(type: ServiceType) {
         discoveries.remove(type)?.let { runCatching { nsd.stopServiceDiscovery(it) } }
@@ -148,19 +216,22 @@ internal class NsdMdnsBrowser(context: Context, options: MdnsBrowserOptions) : M
     /** A running `discoverServices` for one type. */
     private inner class Discovery(val type: ServiceType) : NsdManager.DiscoveryListener {
         override fun onServiceFound(info: NsdServiceInfo) {
+            val serviceName = info.serviceName ?: return
             synchronized(lock) {
-                if (discoveries[type] !== this) return
-                val key = serviceKey(info.serviceName, type)
-                if (key in resolvers) return
-                val resolver = Resolver(type, info.serviceName, key)
-                resolvers[key] = resolver
-                resolver.start(info)
+                val key = serviceKey(serviceName, type)
+                if (discoveries[type] === this && key !in resolvers) {
+                    val resolver = Resolver(type, serviceName, key)
+                    resolvers[key] = resolver
+                    resolver.start(info)
+                }
             }
         }
 
         override fun onServiceLost(info: NsdServiceInfo) {
+            val serviceName = info.serviceName ?: return
             synchronized(lock) {
-                val key = serviceKey(info.serviceName, type)
+                if (discoveries[type] !== this) return
+                val key = serviceKey(serviceName, type)
                 stopResolverLocked(key)
                 registry.lost(key, ServiceChange.Removed.Reason.Lost)
             }
@@ -214,13 +285,22 @@ internal class NsdMdnsBrowser(context: Context, options: MdnsBrowserOptions) : M
                         }
                     }
 
-                    override fun onServiceInfoCallbackRegistrationFailed(errorCode: Int) = report("resolve of $name failed", errorCode)
+                    override fun onServiceInfoCallbackRegistrationFailed(errorCode: Int) {
+                        synchronized(lock) {
+                            if (resolvers[key] === this@Resolver) resolvers.remove(key)
+                        }
+                        report("resolve of $name failed", errorCode)
+                    }
 
                     override fun onServiceInfoCallbackUnregistered() = Unit
                 }
             callback = cb
-            runCatching { nsd.registerServiceInfoCallback(info, executor, cb) }
-                .onFailure { report("resolve of $name failed: ${it.message}", code = -1) }
+            runCatching { nsd.registerServiceInfoCallback(info, callbackExecutor, cb) }
+                .onFailure {
+                    if (resolvers[key] === this) resolvers.remove(key)
+                    callback = null
+                    report("resolve of $name failed: ${it.message}", code = -1)
+                }
         }
 
         @TargetApi(Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
@@ -244,12 +324,12 @@ internal class NsdMdnsBrowser(context: Context, options: MdnsBrowserOptions) : M
     }
 
     /** A queued pre-API-34 one-shot resolve. */
-    private class LegacyResolve(val resolver: Resolver, val info: NsdServiceInfo)
+    private class LegacyResolve(val resolver: Resolver, val info: NsdServiceInfo, var activeRetries: Int = 0)
 
     /** Start the next queued legacy resolve if none is running; called with [lock] held. */
     @Suppress("DEPRECATION")
     private fun pumpLegacyLocked() {
-        if (legacyInFlight != null || closed) return
+        if (legacyInFlight != null || legacyRetryJob != null || closed) return
         val next = legacyQueue.removeFirstOrNull() ?: return
         legacyInFlight = next
         val listener =
@@ -259,24 +339,82 @@ internal class NsdMdnsBrowser(context: Context, options: MdnsBrowserOptions) : M
                         if (resolvers[next.resolver.key] === next.resolver) {
                             next.resolver.publish(info.port, listOfNotNull(info.host), info.attributes)
                         }
-                        finishLegacyLocked()
+                        if (legacyInFlight === next) finishLegacyLocked()
                     }
                 }
 
                 override fun onResolveFailed(info: NsdServiceInfo, errorCode: Int) {
-                    report("resolve of ${next.resolver.name} failed", errorCode)
-                    synchronized(lock) { finishLegacyLocked() }
+                    var shouldReport = true
+                    synchronized(lock) {
+                        val isStillTracked = resolvers[next.resolver.key] === next.resolver
+                        val canRetryActive =
+                            errorCode == NsdManager.FAILURE_ALREADY_ACTIVE &&
+                                next.activeRetries < MAX_LEGACY_ACTIVE_RETRIES
+                        if (canRetryActive && isStillTracked && !closed) {
+                            // A previously timed-out resolve may still be finishing inside NsdManager;
+                            // re-queue this resolve after a brief backoff instead of dropping it.
+                            next.activeRetries++
+                            legacyQueue.addFirst(next)
+                            shouldReport = false
+                            if (legacyInFlight === next) scheduleLegacyRetryLocked()
+                        } else {
+                            if (isStillTracked) resolvers.remove(next.resolver.key)
+                            if (legacyInFlight === next) finishLegacyLocked()
+                        }
+                    }
+                    if (shouldReport) report("resolve of ${next.resolver.name} failed", errorCode)
                 }
             }
         runCatching { nsd.resolveService(next.info, listener) }
-            .onFailure {
+            .onSuccess {
+                // Guard against API 30-32 NsdManager dropping both callbacks if
+                // the device disappears mid-resolve, which would deadlock the queue.
+                legacyTimeoutJob?.cancel()
+                legacyTimeoutJob =
+                    scope.launch {
+                        delay(LEGACY_RESOLVE_TIMEOUT)
+                        var timedOut = false
+                        synchronized(lock) {
+                            if (legacyInFlight === next) {
+                                timedOut = true
+                                if (resolvers[next.resolver.key] === next.resolver) resolvers.remove(next.resolver.key)
+                                finishLegacyLocked()
+                            }
+                        }
+                        if (timedOut) report("resolve of ${next.resolver.name} timed out", code = -1)
+                    }
+            }.onFailure {
+                if (resolvers[next.resolver.key] === next.resolver) resolvers.remove(next.resolver.key)
                 report("resolve of ${next.resolver.name} failed: ${it.message}", code = -1)
                 finishLegacyLocked()
             }
     }
 
+    private fun scheduleLegacyRetryLocked() {
+        legacyTimeoutJob?.cancel()
+        legacyTimeoutJob = null
+        legacyInFlight = null
+        legacyRetryJob?.cancel()
+        legacyRetryJob =
+            scope.launch {
+                delay(LEGACY_ALREADY_ACTIVE_BACKOFF)
+                synchronized(lock) {
+                    legacyRetryJob = null
+                    pumpLegacyLocked()
+                }
+            }
+    }
+
     private fun finishLegacyLocked() {
+        legacyTimeoutJob?.cancel()
+        legacyTimeoutJob = null
         legacyInFlight = null
         pumpLegacyLocked()
+    }
+
+    private companion object {
+        val LEGACY_RESOLVE_TIMEOUT = 10.seconds
+        val LEGACY_ALREADY_ACTIVE_BACKOFF = 1.seconds
+        const val MAX_LEGACY_ACTIVE_RETRIES = 5
     }
 }

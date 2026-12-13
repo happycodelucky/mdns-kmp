@@ -29,21 +29,24 @@ internal actual fun thisDeviceAddresses(): Set<String> =
     memScoped {
         val list = alloc<CPointerVar<ifaddrs>>()
         if (getifaddrs(list.ptr) != 0) return@memScoped emptySet()
-        val addresses = HashSet<String>()
-        val host = allocArray<ByteVar>(MAX_HOST)
-        var cursor = list.value
-        while (cursor != null) {
-            val entry = cursor.pointed
-            val address = entry.ifa_addr
-            val family = address?.pointed?.sa_family?.toInt()
-            if (address != null && (family == AF_INET || family == AF_INET6)) {
-                val length = address.pointed.sa_len.toUInt()
-                if (getnameinfo(address, length, host, MAX_HOST.toUInt(), null, 0u, NI_NUMERICHOST) == 0) {
-                    addresses += canonicalAddress(host.toKString())
+        try {
+            val addresses = HashSet<String>()
+            val host = allocArray<ByteVar>(MAX_HOST)
+            var cursor = list.value
+            while (cursor != null) {
+                val entry = cursor.pointed
+                val address = entry.ifa_addr
+                val family = address?.pointed?.sa_family?.toInt()
+                if (address != null && (family == AF_INET || family == AF_INET6)) {
+                    val length = address.pointed.sa_len.toUInt()
+                    if (getnameinfo(address, length, host, MAX_HOST.toUInt(), null, 0u, NI_NUMERICHOST) == 0) {
+                        addresses += canonicalAddress(host.toKString())
+                    }
                 }
+                cursor = entry.ifa_next
             }
-            cursor = entry.ifa_next
+            addresses
+        } finally {
+            freeifaddrs(list.value)
         }
-        freeifaddrs(list.value)
-        addresses
     }

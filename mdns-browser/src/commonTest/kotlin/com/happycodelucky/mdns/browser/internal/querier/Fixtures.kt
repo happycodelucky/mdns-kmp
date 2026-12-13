@@ -35,8 +35,13 @@ internal class FakeMdnsSocket : MdnsSocket {
     override val incoming = MutableSharedFlow<MdnsPacket>(extraBufferCapacity = 64)
     val sent = mutableListOf<DnsMessage>()
     var closed = false
+    var nextSendFailure: Throwable? = null
 
     override suspend fun send(bytes: ByteArray) {
+        nextSendFailure?.let {
+            nextSendFailure = null
+            throw it
+        }
         sent += decodeMessage(bytes)
     }
 
