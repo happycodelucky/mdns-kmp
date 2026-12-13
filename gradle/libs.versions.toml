@@ -20,25 +20,21 @@
 [versions]
 
 # --- Toolchain --------------------------------------------------------------
-# Kotlin 2.4.10 is the highest version SKIE 0.10.14 supports. CLAUDE.md §3:
+# Kotlin 2.4.21 is the highest version SKIE 0.10.16 supports. CLAUDE.md §3:
 # "If SKIE doesn't yet support a Kotlin version, we wait. Don't bump Kotlin
 # past SKIE's supported range." This is a paired bump — verify SKIE's changelog
 # states support for the target Kotlin before raising either pin.
-# Kotlin 2.4.20 went stable 2026-09-07, but SKIE's `versionSupport.kotlin` still
-# ends at 2.4.0(2.4.10); 2.4.20 support is open as touchlab/SKIE#205.
-# NOTE: KGP 2.4.10 is only *fully* supported up to Gradle 9.5.0 / AGP 9.1.0;
-# the Gradle and AGP pins here run ahead of that (AGP 9.4 requires Gradle
-# ≥ 9.6.0). Verified by the full check, not by the compatibility table — the
-# gap closes when SKIE unlocks 2.4.20 (supported up to Gradle 9.7.0).
-kotlin = "2.4.10"
-# com.android.kotlin.multiplatform.library variant. AGP 9.4 supports up to API 37.
+# Kotlin 2.5.0 is stable (2026-12-02) but SKIE doesn't support it yet
+# (touchlab/SKIE#215) — held until it does.
+kotlin = "2.4.21"
+# com.android.kotlin.multiplatform.library variant. AGP 9.5 requires Gradle >= 9.6.0.
 agp = "9.5.3"
-# Latest release; 0.10.14 added Kotlin 2.4.10 support (changelog 2026-07-27).
-skie = "0.10.14"
+# 0.10.16 adds Kotlin 2.4.20/2.4.21 support.
+skie = "0.10.16"
 # XCFramework → GitHub Release asset → SPM (CLAUDE.md §8).
 kmmbridge = "1.2.1"
-# Kotlin API doc generator; Dokka v2 task layout.
-dokka = "2.2.0"
+# Kotlin API doc generator; Dokka v2 task layout (fixes CVE-2026-84939, CVE-2026-110879).
+dokka = "2.3.1"
 # vanniktech's gradle-maven-publish-plugin — publishes signed artifacts to the
 # Sonatype Central Portal (central.sonatype.com). Pins the JDK17 / Gradle 9 /
 # AGP 9 floor and supports com.android.kotlin.multiplatform.library publications.
@@ -74,7 +70,7 @@ kotlinx-atomicfu = "0.33.0"
 # --- Logging ----------------------------------------------------------------
 # Kermit — multiplatform logging, an `implementation` dependency of the library
 # module that logs (CLAUDE.md §5). Not injected by the convention plugin.
-kermit = "2.2.0"
+kermit = "2.2.1"
 
 # --- Android application Context --------------------------------------------
 # appcontext — shared Android application Context holder backed by a single
@@ -83,14 +79,17 @@ kermit = "2.2.0"
 appcontext = "0.1.0"
 
 # --- Sample-app deps (apps/android only — iOS/macOS consume via SPM) ---------
+# Compose BOM 2026.09.00 (Compose 1.12.1) is the latest compatible with
+# compileSdk 37.0; 2026.11.01+ (Compose 1.13.x) raises minCompileMinorSdk=1
+# (API 37.1).
 androidx-activity-compose = "1.13.0"
-androidx-lifecycle-runtime-compose = "2.11.0"
+androidx-lifecycle-runtime-compose = "2.11.1"
 androidx-compose-bom = "2026.09.00"
 
 # --- Testing ----------------------------------------------------------------
 turbine = "1.2.1"
 # Kotest — assertions + property engine only; runner is kotlin.test (CLAUDE.md §10).
-kotest = "6.2.5"
+kotest = "6.2.7"
 
 # --- Lint ------------------------------------------------------------------
 # The ktlint tool itself (com.pinterest.ktlint:ktlint-cli), run by the plugin below.

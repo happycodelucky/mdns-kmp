@@ -190,6 +190,7 @@ public final class com/happycodelucky/mdns/browser/MdnsBrowserFactoryKt {
 
 public final class com/happycodelucky/mdns/browser/MdnsBrowserOptions {
 	public static final field Companion Lcom/happycodelucky/mdns/browser/MdnsBrowserOptions$Companion;
+	public fun <init> ()V
 	public synthetic fun <init> (Lcom/happycodelucky/mdns/Availability;JLkotlin/time/Duration;ZLjava/lang/String;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public synthetic fun <init> (Lcom/happycodelucky/mdns/Availability;JLkotlin/time/Duration;ZLjava/lang/String;Lkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public fun equals (Ljava/lang/Object;)Z
