@@ -1,10 +1,13 @@
 package com.happycodelucky.mdns.browser.internal.querier
 
+import com.happycodelucky.mdns.internal.dns.DnsName
 import com.happycodelucky.mdns.internal.dns.DnsQuestion
+import com.happycodelucky.mdns.internal.dns.DnsRecord
 import com.happycodelucky.mdns.internal.dns.DnsType
 import com.happycodelucky.mdns.internal.dns.RData
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlin.time.Duration.Companion.milliseconds
@@ -77,5 +80,14 @@ class RecordCacheTest {
         assertEquals(70, known.ttlSeconds)
         assertEquals(RData.Ptr(HomeTheater.instance), known.data)
         assertTrue(cache.knownAnswers(HomeTheater.typeName, DnsType.PTR, 50.seconds).isEmpty())
+    }
+
+    @Test
+    fun ignoresOptPseudoRecordsAndNonInClassRecords() {
+        val opt = DnsRecord(DnsName(emptyList()), DnsType.OPT, 4500, RData.Other(ByteArray(0)))
+        val chaos = DnsRecord(HomeTheater.host, DnsType.A, 120, RData.A("192.168.4.31"), recordClass = 3)
+        assertFalse(cache.ingest(listOf(opt, chaos), 0.seconds))
+        assertNull(cache.nextExpiry())
+        assertTrue(cache.addresses(HomeTheater.host).isEmpty())
     }
 }

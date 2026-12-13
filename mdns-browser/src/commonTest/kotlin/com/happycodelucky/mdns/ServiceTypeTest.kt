@@ -67,7 +67,9 @@ class ServiceTypeTest {
         assertNull(ServiceType.parseOrNull("_a.b._tcp"))
         assertFailsWith<IllegalArgumentException> { ServiceType("x".repeat(63)) }
         assertFailsWith<IllegalArgumentException> { ServiceType("bad name") }
+        assertFailsWith<IllegalArgumentException> { ServiceType("café") }
         assertFailsWith<IllegalArgumentException> { ServiceTransport.Custom("bad label") }
+        assertFailsWith<IllegalArgumentException> { ServiceTransport.Custom("tçp") }
         assertFailsWith<IllegalArgumentException> { ServiceTransport.Custom("_") }
     }
 

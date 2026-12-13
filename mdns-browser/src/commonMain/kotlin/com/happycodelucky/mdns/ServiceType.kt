@@ -54,8 +54,8 @@ public class ServiceType(
         require(this.name.isNotEmpty() && this.name.length <= MAX_SERVICE_NAME_LENGTH) {
             "Service name must be 1–$MAX_SERVICE_NAME_LENGTH characters: '$name'"
         }
-        require(this.name.all { it.isLetterOrDigit() || it == '-' }) {
-            "Service name may contain only letters, digits, and hyphens: '$name'"
+        require(this.name.all { it in 'a'..'z' || it in 'A'..'Z' || it in '0'..'9' || it == '-' }) {
+            "Service name may contain only ASCII letters, digits, and hyphens: '$name'"
         }
     }
 

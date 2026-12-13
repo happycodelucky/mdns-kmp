@@ -88,7 +88,7 @@ internal class QuerierMdnsBrowser(
     private val log = Logger.withTag("mdns")
     private val job = SupervisorJob(parentScope.coroutineContext[Job])
     private val scope = CoroutineScope(parentScope.coroutineContext + job)
-    private val registry = ServiceRegistry(options, scope)
+    private val registry = ServiceRegistry(options, scope, timeSource = timeSource)
     private val events = Channel<Event>(Channel.UNLIMITED)
     private val startLock = Mutex()
     private val stateLock = SynchronizedObject()
@@ -119,6 +119,9 @@ internal class QuerierMdnsBrowser(
 
     /** Loop-owned browse timeout deadline; eliminates unsynchronized timeoutJob races. */
     private var browseDeadline: Duration? = null
+
+    /** Set whenever cache or active types change so unchanged packets skip reconcile(). */
+    private var dirty = false
 
     override val services: StateFlow<Map<String, DiscoveredService>> get() = registry.services
     override val changes: SharedFlow<ServiceChange> get() = registry.changes
@@ -241,7 +244,10 @@ internal class QuerierMdnsBrowser(
         while (true) {
             val questions = processDeadlines()
             send(socket, questions)
-            reconcile()
+            if (dirty) {
+                reconcile()
+                dirty = false
+            }
             val wait = nextWake()?.let { (it - now).coerceAtLeast(Duration.ZERO) } ?: Duration.INFINITE
             val event = withTimeoutOrNull(wait) { events.receive() } ?: continue
             handle(event)
@@ -270,6 +276,7 @@ internal class QuerierMdnsBrowser(
                     queries[type] = QuerySchedule(nextAt = now + jitter, interval = config.initialQueryInterval)
                 }
                 browseDeadline = if (event.types.isEmpty()) null else event.timeout?.let { now + it }
+                dirty = true
                 event.done.complete(Unit)
             }
 
@@ -300,7 +307,9 @@ internal class QuerierMdnsBrowser(
                 .onFailure { log.d { "Ignoring malformed packet from ${packet.source}: ${it.message}" } }
                 .getOrNull()
         // Queries (ours looped back, or other hosts') carry nothing to cache.
-        if (message?.isResponse == true) cache.ingest(message.records, now)
+        // RFC 6762 §18.3: silently ignore messages with non-zero OPCODE or RCODE.
+        val usable = message?.takeIf { it.isResponse && it.opcode == 0 && it.rcode == 0 }
+        if (usable != null && cache.ingest(usable.records, now)) dirty = true
     }
 
     /** Expire records, stop browsing if a timeout elapsed, then collect due questions. */
@@ -315,7 +324,9 @@ internal class QuerierMdnsBrowser(
             browseDeadline = null
         }
         // Remember which instances or hosts left by goodbye, so their removal says so.
-        cache.expire(at).filter { it.goodbye }.forEach { expired ->
+        val expiredRecords = cache.expire(at)
+        if (expiredRecords.isNotEmpty()) dirty = true
+        expiredRecords.filter { it.goodbye }.forEach { expired ->
             when (val data = expired.record.data) {
                 is RData.Ptr -> goodbyeInstances += data.target.key
                 is RData.A, is RData.Aaaa -> goodbyeHosts += expired.record.name.key
