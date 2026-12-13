@@ -26,7 +26,7 @@
 # catalog's `jvm-target`. Not 25 yet: detekt 1.23.8's embedded Kotlin compiler
 # crashes on JDK 25 (detekt/detekt#8714, fixed only in the 2.x alphas).
 java     = "temurin-21"
-gradle   = "9.7.1"        # Matches gradle/wrapper/gradle-wrapper.properties.
+gradle   = "9.9.4"        # Matches gradle/wrapper/gradle-wrapper.properties.
 python   = "3.14"         # mkdocs toolchain (docs:* tasks).
 xcodegen = "latest"       # apps/ios + apps/macos project generation.
 gh       = "latest"       # release.yml uses gh.
