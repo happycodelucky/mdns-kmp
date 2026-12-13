@@ -255,8 +255,14 @@ internal class QuerierMdnsBrowser(
             }
 
             is Event.SetTypes -> {
+                val stoppedTypes = queries.keys - event.types
                 queries.keys.retainAll(event.types)
-                presentByType.keys.retainAll(event.types)
+                // Prune serviceHosts for stopped types so recycled hostnames aren't
+                // misattributed later, while keeping presentByType so re-browsing a type
+                // detects services whose records expired while stopped.
+                for (stopped in stoppedTypes) {
+                    presentByType[stopped]?.forEach(serviceHosts::remove)
+                }
                 for (type in event.types - queries.keys) {
                     // §5.2: delay the first query 20–120 ms so hosts starting
                     // together don't query in lockstep.
@@ -302,8 +308,10 @@ internal class QuerierMdnsBrowser(
         val at = now
         val deadline = browseDeadline
         if (deadline != null && at >= deadline) {
+            for (stopped in queries.keys) {
+                presentByType[stopped]?.forEach(serviceHosts::remove)
+            }
             queries.clear()
-            presentByType.clear()
             browseDeadline = null
         }
         // Remember which instances or hosts left by goodbye, so their removal says so.

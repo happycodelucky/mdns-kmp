@@ -71,8 +71,13 @@ internal class NsdMdnsBrowser(context: Context, options: MdnsBrowserOptions) : M
         }
     private val callbackExecutor: Executor =
         Executor { command ->
+            val executor =
+                synchronized(lock) {
+                    if (closed) return@Executor
+                    executorService.value
+                }
             try {
-                executorService.value.execute(command)
+                executor.execute(command)
             } catch (_: RejectedExecutionException) {
                 // close() shut the executor down while NsdManager was delivering a
                 // trailing onServiceInfoCallbackUnregistered on its binder thread.
@@ -86,6 +91,7 @@ internal class NsdMdnsBrowser(context: Context, options: MdnsBrowserOptions) : M
     private val legacyQueue = ArrayDeque<LegacyResolve>()
     private var legacyInFlight: LegacyResolve? = null
     private var legacyTimeoutJob: Job? = null
+    private var legacyRetryJob: Job? = null
     private var timeoutJob: Job? = null
     private var browseGeneration = 0L
     private var closed = false
@@ -151,17 +157,21 @@ internal class NsdMdnsBrowser(context: Context, options: MdnsBrowserOptions) : M
 
     override fun close() {
         scope.cancel()
-        synchronized(lock) {
-            if (closed) return
-            closed = true
-            timeoutJob?.cancel()
-            timeoutJob = null
-            legacyTimeoutJob?.cancel()
-            legacyTimeoutJob = null
-            browseGeneration++
-            discoveries.keys.toList().forEach(::stopTypeLocked)
-        }
-        if (executorService.isInitialized()) executorService.value.shutdown()
+        val executorToShutdown: ExecutorService? =
+            synchronized(lock) {
+                if (closed) return
+                closed = true
+                timeoutJob?.cancel()
+                timeoutJob = null
+                legacyTimeoutJob?.cancel()
+                legacyTimeoutJob = null
+                legacyRetryJob?.cancel()
+                legacyRetryJob = null
+                browseGeneration++
+                discoveries.keys.toList().forEach(::stopTypeLocked)
+                if (executorService.isInitialized()) executorService.value else null
+            }
+        executorToShutdown?.shutdown()
     }
 
     //
@@ -314,12 +324,12 @@ internal class NsdMdnsBrowser(context: Context, options: MdnsBrowserOptions) : M
     }
 
     /** A queued pre-API-34 one-shot resolve. */
-    private class LegacyResolve(val resolver: Resolver, val info: NsdServiceInfo)
+    private class LegacyResolve(val resolver: Resolver, val info: NsdServiceInfo, var activeRetries: Int = 0)
 
     /** Start the next queued legacy resolve if none is running; called with [lock] held. */
     @Suppress("DEPRECATION")
     private fun pumpLegacyLocked() {
-        if (legacyInFlight != null || closed) return
+        if (legacyInFlight != null || legacyRetryJob != null || closed) return
         val next = legacyQueue.removeFirstOrNull() ?: return
         legacyInFlight = next
         val listener =
@@ -334,11 +344,25 @@ internal class NsdMdnsBrowser(context: Context, options: MdnsBrowserOptions) : M
                 }
 
                 override fun onResolveFailed(info: NsdServiceInfo, errorCode: Int) {
+                    var shouldReport = true
                     synchronized(lock) {
-                        if (resolvers[next.resolver.key] === next.resolver) resolvers.remove(next.resolver.key)
-                        if (legacyInFlight === next) finishLegacyLocked()
+                        val isStillTracked = resolvers[next.resolver.key] === next.resolver
+                        val canRetryActive =
+                            errorCode == NsdManager.FAILURE_ALREADY_ACTIVE &&
+                                next.activeRetries < MAX_LEGACY_ACTIVE_RETRIES
+                        if (canRetryActive && isStillTracked && !closed) {
+                            // A previously timed-out resolve may still be finishing inside NsdManager;
+                            // re-queue this resolve after a brief backoff instead of dropping it.
+                            next.activeRetries++
+                            legacyQueue.addFirst(next)
+                            shouldReport = false
+                            if (legacyInFlight === next) scheduleLegacyRetryLocked()
+                        } else {
+                            if (isStillTracked) resolvers.remove(next.resolver.key)
+                            if (legacyInFlight === next) finishLegacyLocked()
+                        }
                     }
-                    report("resolve of ${next.resolver.name} failed", errorCode)
+                    if (shouldReport) report("resolve of ${next.resolver.name} failed", errorCode)
                 }
             }
         runCatching { nsd.resolveService(next.info, listener) }
@@ -366,6 +390,21 @@ internal class NsdMdnsBrowser(context: Context, options: MdnsBrowserOptions) : M
             }
     }
 
+    private fun scheduleLegacyRetryLocked() {
+        legacyTimeoutJob?.cancel()
+        legacyTimeoutJob = null
+        legacyInFlight = null
+        legacyRetryJob?.cancel()
+        legacyRetryJob =
+            scope.launch {
+                delay(LEGACY_ALREADY_ACTIVE_BACKOFF)
+                synchronized(lock) {
+                    legacyRetryJob = null
+                    pumpLegacyLocked()
+                }
+            }
+    }
+
     private fun finishLegacyLocked() {
         legacyTimeoutJob?.cancel()
         legacyTimeoutJob = null
@@ -375,5 +414,7 @@ internal class NsdMdnsBrowser(context: Context, options: MdnsBrowserOptions) : M
 
     private companion object {
         val LEGACY_RESOLVE_TIMEOUT = 10.seconds
+        val LEGACY_ALREADY_ACTIVE_BACKOFF = 1.seconds
+        const val MAX_LEGACY_ACTIVE_RETRIES = 5
     }
 }

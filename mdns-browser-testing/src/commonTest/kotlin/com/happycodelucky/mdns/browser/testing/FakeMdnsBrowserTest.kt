@@ -1,3 +1,5 @@
+@file:OptIn(ExperimentalCoroutinesApi::class)
+
 package com.happycodelucky.mdns.browser.testing
 
 import app.cash.turbine.test
@@ -6,6 +8,9 @@ import com.happycodelucky.mdns.MdnsError
 import com.happycodelucky.mdns.ServiceChange
 import com.happycodelucky.mdns.ServiceTransport
 import com.happycodelucky.mdns.ServiceType
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -99,5 +104,25 @@ class FakeMdnsBrowserTest {
                 fake.found(appleTv.copy(name = "Device-$i"))
             }
             assertEquals(100, fake.services.value.size)
+        }
+
+    @Test
+    fun burstOfMoreThan64ChangesDeliversEveryEventToCollector() =
+        runTest {
+            val fake = FakeMdnsBrowser()
+            val received = mutableListOf<ServiceChange>()
+            val collector = launch { fake.changes.collect { received += it } }
+            runCurrent()
+            val producer =
+                launch {
+                    repeat(100) { i ->
+                        fake.found(appleTv.copy(name = "Device-$i"))
+                    }
+                }
+            producer.join()
+            runCurrent()
+            collector.cancel()
+            assertEquals(100, received.size)
+            assertTrue(received.all { it is ServiceChange.Found })
         }
 }

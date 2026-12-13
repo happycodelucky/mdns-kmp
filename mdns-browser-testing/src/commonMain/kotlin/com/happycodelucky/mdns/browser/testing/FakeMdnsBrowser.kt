@@ -15,7 +15,6 @@ import com.happycodelucky.mdns.ServiceType
 import com.happycodelucky.mdns.browser.MdnsBrowser
 import kotlinx.atomicfu.locks.SynchronizedObject
 import kotlinx.atomicfu.locks.synchronized
-import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
@@ -47,10 +46,10 @@ public class FakeMdnsBrowser : MdnsBrowser {
         field = MutableStateFlow<Map<String, DiscoveredService>>(emptyMap())
 
     override val changes: SharedFlow<ServiceChange>
-        field = MutableSharedFlow<ServiceChange>(extraBufferCapacity = 64, onBufferOverflow = BufferOverflow.DROP_OLDEST)
+        field = MutableSharedFlow<ServiceChange>(extraBufferCapacity = 64)
 
     override val errors: SharedFlow<MdnsError>
-        field = MutableSharedFlow<MdnsError>(extraBufferCapacity = 16, onBufferOverflow = BufferOverflow.DROP_OLDEST)
+        field = MutableSharedFlow<MdnsError>(extraBufferCapacity = 16)
 
     /** The types the code under test is currently browsing. */
     public val browsedTypes: StateFlow<Set<ServiceType>>
@@ -100,7 +99,7 @@ public class FakeMdnsBrowser : MdnsBrowser {
                 services.value = emptyMap()
                 snapshot
             }
-        current.values.forEach { changes.tryEmit(ServiceChange.Removed(it, ServiceChange.Removed.Reason.Cleared)) }
+        current.values.forEach { changes.emit(ServiceChange.Removed(it, ServiceChange.Removed.Reason.Cleared)) }
     }
 
     override fun close() {
@@ -116,7 +115,7 @@ public class FakeMdnsBrowser : MdnsBrowser {
                 services.value += service.key to service
                 if (previous == null) ServiceChange.Found(service) else ServiceChange.Updated(service, previous)
             }
-        changes.tryEmit(change)
+        changes.emit(change)
     }
 
     /** Publish a new version of a tracked service. Same as [found] for a tracked key. */
@@ -130,11 +129,11 @@ public class FakeMdnsBrowser : MdnsBrowser {
                 services.value -= service.key
                 existing
             }
-        changes.tryEmit(ServiceChange.Removed(previous, reason))
+        changes.emit(ServiceChange.Removed(previous, reason))
     }
 
     /** Deliver [error] on [errors], as a running browse failure would. */
     public suspend fun fail(error: MdnsError) {
-        errors.tryEmit(error)
+        errors.emit(error)
     }
 }

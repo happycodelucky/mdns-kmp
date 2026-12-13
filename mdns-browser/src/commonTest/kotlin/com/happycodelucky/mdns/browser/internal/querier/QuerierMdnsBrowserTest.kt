@@ -311,6 +311,32 @@ class QuerierMdnsBrowserTest {
         }
 
     @Test
+    fun rebrowsingAfterStopDetectsServicesExpiredWhileStopped() =
+        runTest {
+            val browser = browser()
+            browser.browse(setOf(HomeTheater.type))
+            advance(120.milliseconds)
+            socket.respond(HomeTheater.all())
+            runCurrent()
+            assertEquals(1, browser.services.value.size)
+
+            browser.stopBrowse()
+            // Advance well past SRV/A TTL (120s) while stopped — service stays frozen in the registry.
+            advance(200.seconds)
+            assertEquals(1, browser.services.value.size)
+
+            // Re-browsing the same type detects that the expired service is gone.
+            browser.changes.test {
+                browser.browse(setOf(HomeTheater.type))
+                runCurrent()
+                val removed = assertIs<ServiceChange.Removed>(awaitItem())
+                assertEquals(ServiceChange.Removed.Reason.Expired, removed.reason)
+            }
+            assertTrue(browser.services.value.isEmpty())
+            browser.close()
+        }
+
+    @Test
     fun browseTimeoutStopsQuerying() =
         runTest {
             val browser = browser()
