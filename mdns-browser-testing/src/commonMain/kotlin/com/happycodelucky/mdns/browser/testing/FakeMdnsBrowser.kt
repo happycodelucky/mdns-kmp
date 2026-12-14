@@ -7,6 +7,7 @@
  */
 package com.happycodelucky.mdns.browser.testing
 
+import com.happycodelucky.kotlinresult.Result
 import com.happycodelucky.mdns.DiscoveredService
 import com.happycodelucky.mdns.MdnsError
 import com.happycodelucky.mdns.ServiceChange
@@ -65,14 +66,14 @@ public class FakeMdnsBrowser : MdnsBrowser {
             synchronized(lock) { closedFlag = value }
         }
 
-    /** When non-null, the next [browse] throws this instead of browsing. */
+    /** When non-null, the next [browse] returns a failure holding this error instead of browsing. */
     public var browseFailure: MdnsError?
         get() = synchronized(lock) { nextBrowseFailure }
         set(value) {
             synchronized(lock) { nextBrowseFailure = value }
         }
 
-    override suspend fun browse(types: Set<ServiceType>, timeout: Duration?) {
+    override suspend fun browse(types: Set<ServiceType>, timeout: Duration?): Result<Unit> {
         val failure =
             synchronized(lock) {
                 check(!closedFlag) { "MdnsBrowser is closed" }
@@ -84,8 +85,9 @@ public class FakeMdnsBrowser : MdnsBrowser {
                 }
                 f
             }
-        if (failure != null) throw failure
+        if (failure != null) return Result.failure(failure)
         browsedTypes.value = types
+        return Result.success(Unit)
     }
 
     override suspend fun stopBrowse() {

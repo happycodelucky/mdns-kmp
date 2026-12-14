@@ -83,7 +83,7 @@ fun main(args: Array<String>) {
                         }
                     }.launchIn(this)
             browser.errors.onEach { System.err.println("error: ${it.message}") }.launchIn(this)
-            browser.browse(types.toSet())
+            browser.browse(types.toSet()).getOrThrow()
             System.err.println("Browsing ${types.joinToString()}…")
             withTimeoutOrNull(if (timeoutSeconds > 0) timeoutSeconds.seconds else Duration.INFINITE) { awaitCancellation() }
             System.err.println("${browser.services.value.size} service(s) resolved.")

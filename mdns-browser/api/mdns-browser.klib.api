@@ -28,7 +28,7 @@ abstract interface com.happycodelucky.mdns.browser/MdnsBrowser : kotlin/AutoClos
         abstract fun <get-services>(): kotlinx.coroutines.flow/StateFlow<kotlin.collections/Map<kotlin/String, com.happycodelucky.mdns/DiscoveredService>> // com.happycodelucky.mdns.browser/MdnsBrowser.services.<get-services>|<get-services>(){}[0]
 
     abstract fun close() // com.happycodelucky.mdns.browser/MdnsBrowser.close|close(){}[0]
-    abstract suspend fun browse(kotlin.collections/Set<com.happycodelucky.mdns/ServiceType>, kotlin.time/Duration? = ...) // com.happycodelucky.mdns.browser/MdnsBrowser.browse|browse(kotlin.collections.Set<com.happycodelucky.mdns.ServiceType>;kotlin.time.Duration?){}[0]
+    abstract suspend fun browse(kotlin.collections/Set<com.happycodelucky.mdns/ServiceType>, kotlin.time/Duration? = ...): com.happycodelucky.kotlinresult/Result<kotlin/Unit> // com.happycodelucky.mdns.browser/MdnsBrowser.browse|browse(kotlin.collections.Set<com.happycodelucky.mdns.ServiceType>;kotlin.time.Duration?){}[0]
     abstract suspend fun clearServices() // com.happycodelucky.mdns.browser/MdnsBrowser.clearServices|clearServices(){}[0]
     abstract suspend fun stopBrowse() // com.happycodelucky.mdns.browser/MdnsBrowser.stopBrowse|stopBrowse(){}[0]
 

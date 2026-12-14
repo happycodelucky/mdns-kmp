@@ -27,7 +27,7 @@ final class com.happycodelucky.mdns.browser.testing/FakeMdnsBrowser : com.happyc
         final fun <get-isClosed>(): kotlin/Boolean // com.happycodelucky.mdns.browser.testing/FakeMdnsBrowser.isClosed.<get-isClosed>|<get-isClosed>(){}[0]
 
     final fun close() // com.happycodelucky.mdns.browser.testing/FakeMdnsBrowser.close|close(){}[0]
-    final suspend fun browse(kotlin.collections/Set<com.happycodelucky.mdns/ServiceType>, kotlin.time/Duration?) // com.happycodelucky.mdns.browser.testing/FakeMdnsBrowser.browse|browse(kotlin.collections.Set<com.happycodelucky.mdns.ServiceType>;kotlin.time.Duration?){}[0]
+    final suspend fun browse(kotlin.collections/Set<com.happycodelucky.mdns/ServiceType>, kotlin.time/Duration?): com.happycodelucky.kotlinresult/Result<kotlin/Unit> // com.happycodelucky.mdns.browser.testing/FakeMdnsBrowser.browse|browse(kotlin.collections.Set<com.happycodelucky.mdns.ServiceType>;kotlin.time.Duration?){}[0]
     final suspend fun clearServices() // com.happycodelucky.mdns.browser.testing/FakeMdnsBrowser.clearServices|clearServices(){}[0]
     final suspend fun fail(com.happycodelucky.mdns/MdnsError) // com.happycodelucky.mdns.browser.testing/FakeMdnsBrowser.fail|fail(com.happycodelucky.mdns.MdnsError){}[0]
     final suspend fun found(com.happycodelucky.mdns/DiscoveredService) // com.happycodelucky.mdns.browser.testing/FakeMdnsBrowser.found|found(com.happycodelucky.mdns.DiscoveredService){}[0]

@@ -76,7 +76,9 @@ three must agree on the Kotlin/AGP/JDK/Gradle story.
 
 ## 5. Libraries — Kotlin-first
 
-kotlinx.* family (coroutines, atomicfu, io), **Kermit for logging** (an
+kotlinx.* family (coroutines, atomicfu, io), KotlinResult for results (`api` —
+`MdnsBrowser.browse()` returns `com.happycodelucky.kotlinresult.Result<Unit>`,
+§7), **Kermit for logging** (an
 `implementation` dependency of each module that logs — `:mdns-browser` by default — never
 `api` and never injected by the convention plugin: a library mustn't force a
 logger onto its consumers' classpath),
@@ -131,9 +133,19 @@ first. When nothing suitable exists, keep the `expect`/`actual` seam tiny (§4).
 SKIE mandatory (convention plugin configures it; `produceDistributableFramework()`
 in `:mdns-browser`). `Flow`/`StateFlow` → `AsyncSequence`. Sealed types → exhaustive Swift
 enums. **`@Throws` on an `expect` must be replicated verbatim on every `actual`**,
-and a `@Throws` on a `suspend fun` must list `CancellationException`. Never
-`kotlin.Result<T>` at the boundary. Apple casing everywhere in prose, file names,
-and types (`iOS`, `macOS`) except JetBrains spellings (`iosArm64`, `withMacos()`).
+and a `@Throws` on a `suspend fun` must list `CancellationException`. Apple casing
+everywhere in prose, file names, and types (`iOS`, `macOS`) except JetBrains
+spellings (`iosArm64`, `withMacos()`).
+
+**Results: KotlinResult's `Result<T>` + a sealed exception** (shared with
+`wake-kmp` and `ssdp-kmp`). Fallible public `suspend` operations return
+`com.happycodelucky.kotlinresult.Result<T>` (`api(libs.kotlinresult)`) and fail
+with a project sealed exception — `browse()` → `Result<Unit>` / `MdnsError`
+(avoiding `@Throws` on default-argument functions, SKIE #151). Never
+`kotlin.Result<T>` at the Swift boundary; cancellation always propagates and is
+never wrapped into `Result.failure`. Every framework that links KotlinResult
+must `export(libs.kotlinresult)` and enable SKIE Swift bundling (`mdns-browser/`
+and `mdns-browser-testing/build.gradle.kts`).
 
 **Hand-written Swift** goes in `src/<sourceSet>/swift/`. SKIE Swift bundling is off
 by default: the Swift reaches only this module's own framework. Enabling it

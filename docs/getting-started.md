@@ -14,7 +14,7 @@ import kotlin.time.Duration.Companion.seconds
 
 suspend fun main() {
     MdnsBrowser().use { browser ->
-        browser.browse(setOf(ServiceType("_airplay", ServiceTransport.Tcp)), timeout = 10.seconds)
+        browser.browse(setOf(ServiceType("_airplay", ServiceTransport.Tcp)), timeout = 10.seconds).getOrThrow()
         browser.services.collect { services ->
             services.values.forEach { println("${it.name} ${it.preferredAddress}:${it.port} ${it.txt}") }
         }

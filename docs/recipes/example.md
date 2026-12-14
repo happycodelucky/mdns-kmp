@@ -12,7 +12,7 @@ Browse both and join them by name:
 val airplay = ServiceType("_airplay", ServiceTransport.Tcp)
 val companion = ServiceType("_companion-link", ServiceTransport.Tcp)
 
-browser.browse(setOf(airplay, companion), timeout = 10.seconds)
+browser.browse(setOf(airplay, companion), timeout = 10.seconds).getOrThrow()
 browser.services
     .map { services ->
         val byName = services.values.groupBy { it.name }

@@ -24,6 +24,9 @@ kotlin {
             // `api` so consumers writing `testImplementation(<name>-testing)` get
             // the public `:mdns-browser` types transitively — they will assert against them.
             api(project(":mdns-browser"))
+            // FakeMdnsBrowser implements `browse(): Result<Unit>`, so declare
+            // KotlinResult directly rather than leaning on `:mdns-browser`'s transitive `api`.
+            api(libs.kotlinresult)
 
             api(libs.kotlinx.coroutines.core)
             implementation(libs.kotlinx.atomicfu)
@@ -45,6 +48,24 @@ kotlin {
             implementation(kotlin("test"))
             implementation(libs.kotlinx.coroutines.test)
             implementation(libs.turbine)
+        }
+    }
+}
+
+skie {
+    // Swift bundling ON so KotlinResult's bundled Swift compiles into
+    // MdnsBrowserTestingKit. This module has no Swift sources of its own.
+    swiftBundling {
+        enabled.set(true)
+    }
+}
+
+// Export KotlinResult into MdnsBrowserTestingKit. Required whenever a framework
+// links KotlinResult with Swift bundling enabled.
+kotlin {
+    targets.withType<org.jetbrains.kotlin.gradle.plugin.mpp.KotlinNativeTarget>().configureEach {
+        binaries.withType<org.jetbrains.kotlin.gradle.plugin.mpp.Framework>().configureEach {
+            export(libs.kotlinresult)
         }
     }
 }

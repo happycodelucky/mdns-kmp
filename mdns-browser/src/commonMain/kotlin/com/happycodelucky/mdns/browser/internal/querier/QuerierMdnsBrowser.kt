@@ -16,6 +16,7 @@
 package com.happycodelucky.mdns.browser.internal.querier
 
 import co.touchlab.kermit.Logger
+import com.happycodelucky.kotlinresult.Result
 import com.happycodelucky.mdns.DiscoveredService
 import com.happycodelucky.mdns.MdnsError
 import com.happycodelucky.mdns.ServiceChange
@@ -138,15 +139,20 @@ internal class QuerierMdnsBrowser(
     // Public functions
     //
 
-    override suspend fun browse(types: Set<ServiceType>, timeout: Duration?) {
+    override suspend fun browse(types: Set<ServiceType>, timeout: Duration?): Result<Unit> =
         if (types.isEmpty()) {
             check(!isClosed) { "MdnsBrowser is closed" }
             stopBrowse()
-            return
+            Result.success(Unit)
+        } else {
+            try {
+                startIfNeeded()
+                command { Event.SetTypes(types, timeout, it) }
+                Result.success(Unit)
+            } catch (e: MdnsError) {
+                Result.failure(e)
+            }
         }
-        startIfNeeded()
-        command { Event.SetTypes(types, timeout, it) }
-    }
 
     override suspend fun stopBrowse() {
         // Stopping an unstarted or closed browser is a no-op: it has already stopped.
