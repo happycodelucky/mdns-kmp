@@ -161,7 +161,7 @@ Try it on your LAN: `./gradlew :jvm-cli:run --args="_airplay._tcp --timeout 10"`
 ```kotlin
 // gradle/libs.versions.toml
 [libraries]
-mdns-browser = { module = "com.happycodelucky.mdns:mdns-browser", version = "0.1.1" }
+mdns-browser = { module = "com.happycodelucky.mdns:mdns-browser", version = "0.2.0" }
 
 // build.gradle.kts (commonMain)
 implementation(libs.mdns.browser)
@@ -181,7 +181,7 @@ XCFramework ships as a GitHub Release asset (see
 
 <!-- x-release-version-start -->
 ```swift
-.package(url: "https://github.com/happycodelucky/mdns-kmp.git", from: "0.1.1")
+.package(url: "https://github.com/happycodelucky/mdns-kmp.git", from: "0.2.0")
 ```
 <!-- x-release-version-end -->
 
