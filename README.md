@@ -58,7 +58,7 @@ browser.browse(
         ServiceType("_airplay", ServiceTransport.Tcp),
         ServiceType("_googlecast", ServiceTransport.Tcp),
     ),
-)
+).getOrThrow()
 
 browser.services.collect { services ->
     services.values
@@ -94,7 +94,7 @@ Swift (via SKIE):
 ```swift
 let browser = try Mdns.shared.createBrowser()
 defer { browser.close() }
-try await browser.browse(types: [ServiceType(name: "_airplay", transport: ServiceTransport.Tcp.shared)], timeout: nil)
+try await browser.browse(types: [ServiceType(name: "_airplay", transport: ServiceTransport.Tcp.shared)], timeout: nil).get()
 for await services in browser.services {
     for service in services.values.sorted(by: { $0.name < $1.name }) {
         print("\(service.name) \(service.preferredAddress):\(service.port) \(service.availability)")
@@ -167,6 +167,11 @@ mdns-browser = { module = "com.happycodelucky.mdns:mdns-browser", version = "0.1
 implementation(libs.mdns.browser)
 ```
 <!-- x-release-version-end -->
+
+If your KMP project exports an Apple framework that links `:mdns-browser`, also
+`export("com.happycodelucky.kotlinresult:kotlinresult:1.1.1")` and enable SKIE
+Swift bundling on that framework so KotlinResult's Swift helpers (`try r.get()`,
+`r.result(as:)`) compile in.
 
 ### Swift (SPM)
 

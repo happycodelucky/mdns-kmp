@@ -55,8 +55,10 @@ class FakeMdnsBrowserTest {
         runTest {
             val fake = FakeMdnsBrowser()
             fake.browseFailure = MdnsError.PermissionDenied("test")
-            assertFailsWith<MdnsError.PermissionDenied> { fake.browse(setOf(airplay)) }
-            fake.browse(setOf(airplay))
+            val failed = fake.browse(setOf(airplay))
+            assertTrue(failed.isFailure)
+            assertIs<MdnsError.PermissionDenied>(failed.exceptionOrNull())
+            assertTrue(fake.browse(setOf(airplay)).isSuccess)
             assertEquals(setOf(airplay), fake.browsedTypes.value)
         }
 

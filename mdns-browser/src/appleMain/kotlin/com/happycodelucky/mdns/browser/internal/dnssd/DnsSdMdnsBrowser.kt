@@ -20,6 +20,7 @@
 package com.happycodelucky.mdns.browser.internal.dnssd
 
 import co.touchlab.kermit.Logger
+import com.happycodelucky.kotlinresult.Result
 import com.happycodelucky.mdns.DiscoveredService
 import com.happycodelucky.mdns.MdnsError
 import com.happycodelucky.mdns.ServiceChange
@@ -118,22 +119,25 @@ internal class DnsSdMdnsBrowser(private val interfaceIndex: UInt, options: MdnsB
     // Public functions
     //
 
-    override suspend fun browse(types: Set<ServiceType>, timeout: Duration?) {
+    override suspend fun browse(types: Set<ServiceType>, timeout: Duration?): Result<Unit> =
         onQueue {
             check(!closed) { "MdnsBrowser is closed" }
             val started = mutableListOf<ServiceType>()
-            runCatching {
+            try {
                 for (type in types - browses.keys) {
                     val op = BrowseOperation(type)
                     op.start()
                     browses[type] = op
                     started += type
                 }
-            }.onFailure { started.forEach(::stopType) }.getOrThrow()
+            } catch (e: MdnsError) {
+                started.forEach(::stopType)
+                return@onQueue Result.failure(e)
+            }
             (browses.keys - types).forEach(::stopType)
             scheduleTimeoutOnQueue(if (types.isEmpty()) null else timeout)
+            Result.success(Unit)
         }
-    }
 
     override suspend fun stopBrowse() {
         onQueue {

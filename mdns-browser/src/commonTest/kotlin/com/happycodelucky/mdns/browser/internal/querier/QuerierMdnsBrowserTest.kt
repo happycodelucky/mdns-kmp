@@ -505,7 +505,7 @@ class QuerierMdnsBrowserTest {
         }
 
     @Test
-    fun socketFactoryFailurePropagatesFromBrowse() =
+    fun socketFactoryFailureReturnsFailureFromBrowse() =
         runTest {
             val browser =
                 QuerierMdnsBrowser(
@@ -514,7 +514,9 @@ class QuerierMdnsBrowserTest {
                     timeSource = testScheduler.timeSource,
                     random = MinimumJitter,
                 )
-            assertFailsWith<MdnsError.MulticastJoinFailed> { browser.browse(setOf(HomeTheater.type)) }
+            val result = browser.browse(setOf(HomeTheater.type))
+            assertTrue(result.isFailure)
+            assertIs<MdnsError.MulticastJoinFailed>(result.exceptionOrNull())
             browser.close()
         }
 

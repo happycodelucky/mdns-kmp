@@ -59,7 +59,7 @@ struct ContentView: View {
                 minimumAvailability: .stale, graceSeconds: 60, retentionSeconds: 1800, excludeThisDevice: true, bindInterface: nil)
             let browser = try Mdns.shared.createBrowser(options: options)
             defer { browser.close() }
-            try await browser.browse(types: Self.types, timeout: nil)
+            try await browser.browse(types: Self.types, timeout: nil).get()
             for await snapshot in browser.services {
                 services = snapshot.values.sorted { $0.name < $1.name }
             }

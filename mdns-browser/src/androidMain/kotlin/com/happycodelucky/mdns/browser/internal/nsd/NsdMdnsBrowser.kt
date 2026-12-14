@@ -19,6 +19,7 @@ import android.net.nsd.NsdManager
 import android.net.nsd.NsdServiceInfo
 import android.os.Build
 import co.touchlab.kermit.Logger
+import com.happycodelucky.kotlinresult.Result
 import com.happycodelucky.mdns.DiscoveredService
 import com.happycodelucky.mdns.MdnsError
 import com.happycodelucky.mdns.ServiceChange
@@ -106,26 +107,29 @@ internal class NsdMdnsBrowser(context: Context, options: MdnsBrowserOptions) : M
     // Public functions
     //
 
-    override suspend fun browse(types: Set<ServiceType>, timeout: Duration?) {
+    override suspend fun browse(types: Set<ServiceType>, timeout: Duration?): Result<Unit> =
         synchronized(lock) {
             check(!closed) { "MdnsBrowser is closed" }
             val started = mutableListOf<ServiceType>()
-            runCatching {
-                for (type in types - discoveries.keys) {
-                    val discovery = Discovery(type)
-                    discoveries[type] = discovery
+            for (type in types - discoveries.keys) {
+                val discovery = Discovery(type)
+                discoveries[type] = discovery
+                val error =
                     runCatching { nsd.discoverServices(type.toString(), NsdManager.PROTOCOL_DNS_SD, discovery) }
-                        .onFailure {
-                            discoveries.remove(type)
-                            throw MdnsError.PlatformFailed("discoverServices($type): ${it.message}", code = -1)
-                        }
-                    started += type
+                        .exceptionOrNull()
+                if (error != null) {
+                    discoveries.remove(type)
+                    started.forEach(::stopTypeLocked)
+                    return@synchronized Result.failure(
+                        MdnsError.PlatformFailed("discoverServices($type): ${error.message}", code = -1),
+                    )
                 }
-            }.onFailure { started.forEach(::stopTypeLocked) }.getOrThrow()
+                started += type
+            }
             (discoveries.keys - types).forEach(::stopTypeLocked)
             scheduleTimeoutLocked(if (types.isEmpty()) null else timeout)
+            Result.success(Unit)
         }
-    }
 
     override suspend fun stopBrowse() {
         synchronized(lock) {

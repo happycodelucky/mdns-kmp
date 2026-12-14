@@ -37,6 +37,9 @@ kotlin {
             implementation(libs.kermit)
             // `api`: MdnsBrowser exposes StateFlow and SharedFlow in its public API.
             api(libs.kotlinx.coroutines.core)
+            // KotlinResult's `Result<T>` is what `browse()` returns, so `api`.
+            // The Apple frameworks also `export` it (below) — see that block.
+            api(libs.kotlinresult)
             implementation(libs.kotlinx.atomicfu)
         }
 
@@ -82,6 +85,25 @@ skie {
         // evolution so SKIE emits .swiftinterface alongside .swiftmodule.
         // `:mdns-browser-testing` doesn't need this — it isn't shipped as an XCFramework.
         produceDistributableFramework()
+    }
+    // Swift bundling ON so KotlinResult's bundled Swift (`KotlinResult+Swift.swift`:
+    // `try r.get()`, `r.result(as:)`, `KotlinThrowable: Error`) compiles into
+    // MdnsKit. `:mdns-browser` has no Swift sources of its own, so it adds no
+    // Swift to its klib beyond KotlinResult's.
+    swiftBundling {
+        enabled.set(true)
+    }
+}
+
+// Export KotlinResult into MdnsKit. Required, not optional: its bundled Swift
+// references `KotlinResult` by plain name, which only resolves when exported
+// ("cannot find type 'KotlinResult' in scope" otherwise). Any consumer
+// framework that links this module needs the same export (README).
+kotlin {
+    targets.withType<org.jetbrains.kotlin.gradle.plugin.mpp.KotlinNativeTarget>().configureEach {
+        binaries.withType<org.jetbrains.kotlin.gradle.plugin.mpp.Framework>().configureEach {
+            export(libs.kotlinresult)
+        }
     }
 }
 

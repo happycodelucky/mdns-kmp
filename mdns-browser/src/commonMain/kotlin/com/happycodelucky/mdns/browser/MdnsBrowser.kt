@@ -8,6 +8,7 @@
  */
 package com.happycodelucky.mdns.browser
 
+import com.happycodelucky.kotlinresult.Result
 import com.happycodelucky.mdns.DiscoveredService
 import com.happycodelucky.mdns.MdnsError
 import com.happycodelucky.mdns.ServiceChange
@@ -77,10 +78,10 @@ public interface MdnsBrowser : AutoCloseable {
      * @param timeout stop browsing automatically after this long; resolved
      *   services stay in the registry. `null` (the default) browses until
      *   [stopBrowse] or [close].
-     * @throws MdnsError if browsing can't start.
+     * @return success once browsing has started, or a failure holding an [MdnsError]
+     *   if browsing can't start. Cancellation propagates rather than returning a failure.
      */
-    @Throws(MdnsError::class, kotlin.coroutines.cancellation.CancellationException::class)
-    public suspend fun browse(types: Set<ServiceType>, timeout: Duration? = null)
+    public suspend fun browse(types: Set<ServiceType>, timeout: Duration? = null): Result<Unit>
 
     /** Stop browsing every type. The registry keeps its last-known services. */
     public suspend fun stopBrowse()
