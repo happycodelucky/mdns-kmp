@@ -18,7 +18,7 @@ Browse only: mDNS never advertises services.
 | Platform | Backend | Why |
 |---|---|---|
 | iOS, macOS | `dns_sd` → system **mDNSResponder** | The OS's own continuously-querying mDNS stack. No multicast entitlement. |
-| Android | **`NsdManager`** (the platform mDNS service) | No multicast lock; works on the emulator. Live updates on Android 14+. |
+| Android | **`NsdManager`** (the platform mDNS service) | No multicast lock; live updates on Android 14+. *(Requires a physical device for LAN discovery — see below.)* |
 | JVM | Built-in **RFC 6762 querier** | Keeps querying with backoff for as long as the browse runs, so a device that slept through the first queries is still found — unlike jmDNS's single burst. |
 
 UI is out of scope — mDNS is the headless `:mdns-browser` KMP module
@@ -35,6 +35,47 @@ platform.
 Modules are split by use, so an app depends only on what it does: a responder
 (advertising) module may follow. Swift consumers always import one `MdnsKit`
 framework, whichever modules it carries.
+
+## Install
+
+### Gradle (KMP / Android / JVM)
+
+<!-- x-release-version-start -->
+```kotlin
+// gradle/libs.versions.toml
+[libraries]
+mdns-browser = { module = "com.happycodelucky.mdns:mdns-browser", version = "0.2.0" }
+
+// build.gradle.kts (commonMain)
+implementation(libs.mdns.browser)
+```
+<!-- x-release-version-end -->
+
+If your KMP project exports an Apple framework that links `:mdns-browser`, also
+`export("com.happycodelucky.kotlinresult:kotlinresult:1.1.1")` and enable SKIE
+Swift bundling on that framework so KotlinResult's Swift helpers (`try r.get()`,
+`r.result(as:)`) compile in.
+
+### Swift (SPM)
+
+Add this repository as a package dependency, pinned to a release tag. The
+XCFramework ships as a GitHub Release asset (see
+[`.github/PUBLISHING.md`](.github/PUBLISHING.md)).
+
+<!-- x-release-version-start -->
+```swift
+.package(url: "https://github.com/happycodelucky/mdns-kmp.git", from: "0.2.0")
+```
+<!-- x-release-version-end -->
+
+### Platform requirements (before your first browse)
+
+- **iOS (`Info.plist` & Simulator):** No multicast entitlement is needed (`dns_sd` uses the system `mDNSResponder`), **but** your app's `Info.plist` must declare:
+  - `NSBonjourServices` listing **every** service type you browse (e.g. `_airplay._tcp`) — any unlisted type fails with `MdnsError.PermissionDenied`.
+  - `NSLocalNetworkUsageDescription` for the Local Network prompt (a denial arrives on `browser.errors` as `MdnsError.PermissionDenied`).
+  - *(The iOS Simulator shares the macOS network stack and does not enforce `NSBonjourServices` or the Local Network prompt the same way — always verify on a physical device.)*
+- **macOS (App Sandbox):** Same `Info.plist` keys (`NSBonjourServices` + `NSLocalNetworkUsageDescription`), plus `com.apple.security.network.client` for sandboxed apps.
+- **Android (permissions & emulators):** The library manifest contributes `INTERNET`, no `WifiManager.MulticastLock` is needed (`NsdManager` owns the socket), and `MdnsBrowser()` reads the shared application `Context` from `appcontext` (or pass `MdnsBrowser(context)`). **Android emulators sit behind user-mode NAT and do not receive LAN multicast mDNS traffic from your physical network** — `NsdManager` on an emulator only sees services local to the emulator itself, so use a physical Android device to discover real devices on your LAN.
 
 ## Quick example
 
@@ -141,49 +182,17 @@ From Swift, build options with `MdnsBrowserOptions.companion.withSeconds(…)`.
 
 ### Platform setup
 
-- **iOS / macOS:** list every browsed type under `NSBonjourServices` in the app's
-  `Info.plist` and add `NSLocalNetworkUsageDescription`; a denied Local Network
-  prompt surfaces as `MdnsError.PermissionDenied` on `browser.errors`.
-- **Android:** nothing — the library manifest contributes `INTERNET` and
-  `MdnsBrowser()` reads the shared application `Context` from `appcontext`
-  (or pass a `Context` explicitly to `MdnsBrowser(context)`).
+- **iOS / macOS:** `NSBonjourServices` + `NSLocalNetworkUsageDescription` in
+  `Info.plist` (plus `com.apple.security.network.client` for sandboxed macOS
+  apps); see [Platform requirements](#platform-requirements-before-your-first-browse).
+- **Android:** `INTERNET` is merged by the library manifest; `MdnsBrowser()`
+  reads `AppContext` (or pass `MdnsBrowser(context)`). Use a physical device for
+  LAN discovery — the Android emulator's user-mode NAT blocks inbound LAN mDNS.
 - **JVM:** the process binds UDP 5353 shared with the OS responder; a
   multi-homed host browses on every up IPv4 interface (or pass
   `MdnsBrowserOptions(bindInterface = "en0")`).
 
 Try it on your LAN: `./gradlew :jvm-cli:run --args="_airplay._tcp --timeout 10"`.
-
-## Install
-
-### Gradle (KMP / Android / JVM)
-
-<!-- x-release-version-start -->
-```kotlin
-// gradle/libs.versions.toml
-[libraries]
-mdns-browser = { module = "com.happycodelucky.mdns:mdns-browser", version = "0.2.0" }
-
-// build.gradle.kts (commonMain)
-implementation(libs.mdns.browser)
-```
-<!-- x-release-version-end -->
-
-If your KMP project exports an Apple framework that links `:mdns-browser`, also
-`export("com.happycodelucky.kotlinresult:kotlinresult:1.1.1")` and enable SKIE
-Swift bundling on that framework so KotlinResult's Swift helpers (`try r.get()`,
-`r.result(as:)`) compile in.
-
-### Swift (SPM)
-
-Add this repository as a package dependency, pinned to a release tag. The
-XCFramework ships as a GitHub Release asset (see
-[`.github/PUBLISHING.md`](.github/PUBLISHING.md)).
-
-<!-- x-release-version-start -->
-```swift
-.package(url: "https://github.com/happycodelucky/mdns-kmp.git", from: "0.2.0")
-```
-<!-- x-release-version-end -->
 
 ## Development
 

@@ -14,7 +14,12 @@ app disables `androidx.startup`'s `InitializationProvider`, call
 explicit `MdnsBrowser(context)` factory.
 
 No `WifiManager.MulticastLock` is needed: the system service owns the socket.
-Because of that, discovery also works on the emulator.
+
+**Android emulators:** Although `NsdManager` runs on the emulator without a
+`MulticastLock`, the Android emulator sits behind user-mode NAT and does **not**
+receive LAN multicast mDNS traffic from your physical network. An emulator can
+only discover services advertised inside the emulator itself — test against a
+physical Android device on the same Wi-Fi network to discover real LAN devices.
 
 - **Android 14+ (API 34):** services update live — TXT, port, and address
   changes arrive as `ServiceChange.Updated`.
